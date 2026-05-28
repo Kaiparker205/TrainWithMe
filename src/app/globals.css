@@ -1,0 +1,261 @@
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+@import "tailwindcss";
+
+
+
+/* ─── Design tokens ──────────────────────────────────────────── */
+:root {
+  --background: hsl(0 0% 7%);
+  --foreground: hsl(0 0% 98%);
+
+  --card: hsl(0 0% 10%);
+  --card-foreground: hsl(0 0% 98%);
+
+  --popover: hsl(0 0% 10%);
+  --popover-foreground: hsl(0 0% 98%);
+
+  --primary: hsl(16 100% 50%);
+  --primary-foreground: hsl(0 0% 100%);
+
+  --secondary: hsl(0 0% 14%);
+  --secondary-foreground: hsl(0 0% 98%);
+
+  --muted: hsl(0 0% 18%);
+  --muted-foreground: hsl(0 0% 65%);
+
+  --accent: hsl(16 100% 50%);
+  --accent-foreground: hsl(0 0% 100%);
+
+  --destructive: hsl(0 84% 60%);
+  --destructive-foreground: hsl(0 0% 98%);
+
+  --border: hsl(0 0% 20%);
+  --input: hsl(0 0% 20%);
+  --ring: hsl(16 100% 50%);
+
+  --radius: 0.5rem;
+
+  --font-heading: 'Oswald', sans-serif;
+  --font-body: 'Inter', sans-serif;
+}
+
+/* ─── Tailwind v4 theme mapping ──────────────────────────────── */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+/* ─── Base styles ────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  border-color: var(--border);
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* ─── Custom utilities ───────────────────────────────────────── */
+.hero-gradient {
+  background: linear-gradient(135deg, hsl(0 0% 7%) 0%, hsl(0 0% 12%) 100%);
+}
+
+.text-gradient {
+  background: linear-gradient(135deg, hsl(16 100% 50%) 0%, hsl(30 100% 55%) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.card-hover {
+  transition: all 300ms;
+}
+
+.card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px -12px hsl(16 100% 50% / 0.15);
+}
+
+.glow-primary {
+  box-shadow: 0 0 30px hsl(16 100% 50% / 0.3);
+}
+
+.border-gradient {
+  border: 2px solid transparent;
+  background: linear-gradient(hsl(0 0% 10%), hsl(0 0% 10%)) padding-box,
+              linear-gradient(135deg, hsl(16 100% 50%), hsl(30 100% 55%)) border-box;
+}
+
+/* ─── Keyframe animations ────────────────────────────────────── */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scale-up {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 hsl(16 100% 50% / 0.4);
+  }
+  50% {
+    box-shadow: 0 0 20px 6px hsl(16 100% 50% / 0.2);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.6s ease forwards;
+}
+
+.animate-fade-in-left {
+  animation: fade-in-left 0.6s ease forwards;
+}
+
+.animate-scale-up {
+  animation: scale-up 0.6s ease forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+.hover-scale {
+  transition: transform 200ms ease;
+}
+
+.hover-scale:hover {
+  transform: scale(1.04);
+}
+
+
+/* ─── Driver.js Tour ─────────────────────────────────────────── */
+.driver-popover {
+  background: hsl(0 0% 10%) !important;
+  border: 1px solid hsl(0 0% 20%) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 25px 50px -12px hsl(16 100% 50% / 0.15) !important;
+  color: hsl(0 0% 98%) !important;
+}
+
+.driver-popover-title {
+  font-family: 'Oswald', sans-serif !important;
+  font-size: 1.25rem !important;
+  color: hsl(0 0% 98%) !important;
+}
+
+.driver-popover-description {
+  color: hsl(0 0% 65%) !important;
+  font-size: 0.9rem !important;
+  line-height: 1.6 !important;
+}
+
+.driver-popover-progress-text {
+  color: hsl(0 0% 50%) !important;
+}
+
+.driver-popover-next-btn,
+.driver-popover-done-btn {
+  background: hsl(16 100% 50%) !important;
+  color: hsl(0 0% 100%) !important;
+  border: none !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  padding: 6px 16px !important;
+  text-shadow: none !important;
+}
+
+.driver-popover-next-btn:hover,
+.driver-popover-done-btn:hover {
+  background: hsl(16 100% 45%) !important;
+}
+
+.driver-popover-prev-btn {
+  background: transparent !important;
+  color: hsl(0 0% 65%) !important;
+  border: 1px solid hsl(0 0% 20%) !important;
+  border-radius: 8px !important;
+  padding: 6px 16px !important;
+  text-shadow: none !important;
+}
+
+.driver-popover-prev-btn:hover {
+  color: hsl(0 0% 98%) !important;
+  border-color: hsl(0 0% 40%) !important;
+}
+
+.driver-popover-close-btn {
+  color: hsl(0 0% 65%) !important;
+}
+
+.driver-popover-close-btn:hover {
+  color: hsl(0 0% 98%) !important;
+}
+
+.driver-popover-arrow-side-top .driver-popover-arrow {
+  border-bottom-color: hsl(0 0% 10%) !important;
+}
+
+.driver-popover-arrow-side-bottom .driver-popover-arrow {
+  border-top-color: hsl(0 0% 10%) !important;
+}
+
+.driver-popover-arrow-side-left .driver-popover-arrow {
+  border-right-color: hsl(0 0% 10%) !important;
+}
+
+.driver-popover-arrow-side-right .driver-popover-arrow {
+  border-left-color: hsl(0 0% 10%) !important;
+}
