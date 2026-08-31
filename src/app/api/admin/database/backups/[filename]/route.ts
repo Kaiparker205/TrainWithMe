@@ -22,7 +22,7 @@ function safePath(filename: string): string | null {
 // GET — download backup file
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { filename: string } }
+  { params }: { params: Promise<{ filename: string }> }
 ) {
   try {
     const session = await auth();
@@ -30,7 +30,8 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const filepath = safePath(params.filename);
+    const { filename } = await params;
+    const filepath = safePath(filename);
     if (!filepath || !fs.existsSync(filepath)) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
@@ -39,7 +40,7 @@ export async function GET(
     return new NextResponse(fileBuffer, {
       headers: {
         "Content-Type": "application/octet-stream",
-        "Content-Disposition": `attachment; filename="${params.filename}"`,
+        "Content-Disposition": `attachment; filename="${filename}"`,
         "Content-Length": String(fileBuffer.length),
       },
     });
@@ -52,7 +53,7 @@ export async function GET(
 // DELETE — delete backup file
 export async function DELETE(
   _req: NextRequest,
-  { params }: { params: { filename: string } }
+  { params }: { params: Promise<{ filename: string }> }
 ) {
   try {
     const session = await auth();
@@ -60,7 +61,8 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const filepath = safePath(params.filename);
+    const { filename } = await params;
+    const filepath = safePath(filename);
     if (!filepath || !fs.existsSync(filepath)) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }

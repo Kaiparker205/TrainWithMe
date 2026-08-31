@@ -7,7 +7,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Globe } from 'lucide-react';
+import { Globe, Check } from 'lucide-react';
+import * as SelectPrimitive from '@radix-ui/react-select';
 
 import { useLanguage } from './providers/I18nProvider';
 
@@ -30,7 +31,7 @@ const LanguageSwitcher = () => {
   return (
     <Select value={i18n.language} onValueChange={handleLanguageChange}>
       <SelectTrigger 
-        className="h-10 w-[140px] bg-secondary/30 backdrop-blur-md border-border/40 hover:bg-secondary/50 hover:border-border/80 transition-all duration-300 focus:ring-primary/20"
+        className="h-10 w-[160px] bg-secondary/30 backdrop-blur-md border-border/40 hover:bg-secondary/50 hover:border-border/80 transition-all duration-300 focus:ring-primary/20"
         disabled={isChanging}
       >
         <div className="flex items-center gap-2.5 overflow-hidden">
@@ -43,19 +44,27 @@ const LanguageSwitcher = () => {
         position="popper"
         sideOffset={8}
       >
+        <style jsx global>{`
+          [data-radix-select-item] > [data-radix-select-item-indicator] {
+            display: none !important;
+          }
+        `}</style>
         {languages.map((lang) => (
           <SelectItem 
             key={lang.code} 
             value={lang.code}
-            className="focus:bg-primary/10 focus:text-foreground cursor-pointer py-2.5 px-3"
+            className="focus:bg-primary/10 focus:text-foreground cursor-pointer py-2.5 px-3 relative"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 w-full">
               <img 
                 src={`https://flagcdn.com/w20/${lang.country}.png`} 
                 alt="" 
                 className="w-5 h-3.5 shrink-0 rounded-[2px] object-cover shadow-sm border border-black/10"
               />
-              <span className="font-medium text-sm">{lang.name}</span>
+              <span className="font-medium text-sm flex-grow">{lang.name}</span>
+              <SelectPrimitive.ItemIndicator className="absolute right-3 flex items-center justify-center">
+                <Check className="h-4 w-4" />
+              </SelectPrimitive.ItemIndicator>
             </div>
           </SelectItem>
         ))}

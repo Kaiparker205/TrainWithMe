@@ -2,6 +2,26 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 
+export async function GET() {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return new NextResponse("Unauthorized", { status: 401 });
+    }
+
+    const analyses = await prisma.aIAnalysis.findMany({
+      where: { video: { userId: session.user.id } },
+      include: { video: true },
+      orderBy: { processedAt: "desc" },
+    });
+
+    return NextResponse.json(analyses);
+  } catch (error) {
+    console.error("AI Analyses GET error:", error);
+    return new NextResponse("Internal Error", { status: 500 });
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const session = await auth();

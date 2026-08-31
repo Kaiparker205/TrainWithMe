@@ -129,9 +129,10 @@ function drawSkeleton(
 
 interface PoseEstimatorProps {
   onSessionSaved?: () => void;
+  defaultExercise?: string;
 }
 
-export default function PoseEstimator({ onSessionSaved }: PoseEstimatorProps) {
+export default function PoseEstimator({ onSessionSaved, defaultExercise }: PoseEstimatorProps) {
   const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -141,14 +142,44 @@ export default function PoseEstimator({ onSessionSaved }: PoseEstimatorProps) {
   const stageRef = useRef<"up" | "down" | null>(null);
   const repsRef = useRef(0);
   const lastVideoTimeRef = useRef(-1);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const visionRef = useRef<any>(null);
+  const emptyFramesRef = useRef(0);
 
-  const [exercise, setExercise] = useState("squat");
+  const MODEL_PATH =
+    "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const buildLandmarker = useCallback(async (delegate: "GPU" | "CPU"): Promise<any> => {
+    const { PoseLandmarker } = await import("@mediapipe/tasks-vision");
+    return PoseLandmarker.createFromOptions(visionRef.current, {
+      baseOptions: { modelAssetPath: MODEL_PATH, delegate },
+      runningMode: "VIDEO",
+      numPoses: 1,
+    });
+  }, []);
+
+  const [exercise, setExercise] = useState(defaultExercise || "squat");
   const [isLoading, setIsLoading] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [reps, setReps] = useState(0);
   const [angle, setAngle] = useState<number | null>(null);
   const [feedback, setFeedback] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [poseVisible, setPoseVisible] = useState(false);
+  const poseVisibleRef = useRef(false);
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [deviceId, setDeviceId] = useState<string>("");
+
+  useEffect(() => {
+    if (defaultExercise && EXERCISES[defaultExercise]) {
+      setExercise(defaultExercise);
+      repsRef.current = 0;
+      stageRef.current = null;
+      setReps(0);
+      setFeedback(EXERCISES[defaultExercise].cues.tipKey);
+    }
+  }, [defaultExercise]);
 
   const config = EXERCISES[exercise];
 
@@ -157,25 +188,38 @@ export default function PoseEstimator({ onSessionSaved }: PoseEstimatorProps) {
   const startSession = useCallback(async () => {
     setIsLoading(true);
     try {
-      const { PoseLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
+      const { FilesetResolver } = await import("@mediapipe/tasks-vision");
 
-      const vision = await FilesetResolver.forVisionTasks(
+      visionRef.current = await FilesetResolver.forVisionTasks(
         "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
       );
 
-      landmarkerRef.current = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-          delegate: "GPU",
-        },
-        runningMode: "VIDEO",
-        numPoses: 1,
-      });
+      // Try GPU first; if creation itself fails, start on CPU.
+      try {
+        landmarkerRef.current = await buildLandmarker("GPU");
+      } catch (gpuErr) {
+        console.warn("Pose: GPU delegate failed at creation, using CPU", gpuErr);
+        landmarkerRef.current = await buildLandmarker("CPU");
+      }
 
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 640, height: 480, facingMode: "user" },
+        video: {
+          width: 640,
+          height: 480,
+          ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "user" }),
+        },
       });
+
+      // Populate the camera list now that permission is granted
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter((d) => d.kind === "videoinput");
+        setCameras(cams);
+        if (!deviceId) {
+          const active = stream.getVideoTracks()[0]?.getSettings().deviceId;
+          if (active) setDeviceId(active);
+        }
+      } catch { /* device enumeration is best-effort */ }
 
       if (!videoRef.current) return;
       videoRef.current.srcObject = stream;
@@ -184,6 +228,7 @@ export default function PoseEstimator({ onSessionSaved }: PoseEstimatorProps) {
       stageRef.current = null;
       repsRef.current = 0;
       lastVideoTimeRef.current = -1;
+      emptyFramesRef.current = 0;
       setReps(0);
       setFeedback(config.cues.tipKey);
       setIsRunning(true);
@@ -193,7 +238,8 @@ export default function PoseEstimator({ onSessionSaved }: PoseEstimatorProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [config.cues.tip]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config.cues.tipKey, deviceId, buildLandmarker]);
 
   // ── Detection loop ────────────────────────────────────────────────────────
 
@@ -229,6 +275,21 @@ export default function PoseEstimator({ onSessionSaved }: PoseEstimatorProps) {
 
       const result = landmarker.detectForVideo(video, performance.now());
       const landmarks: NormalizedLandmark[] = result?.landmarks?.[0] ?? [];
+
+      if (landmarks.length === 0) {
+        emptyFramesRef.current += 1;
+        // Hide the "tracking" state after ~half a second without a pose
+        if (emptyFramesRef.current > 15 && poseVisibleRef.current) {
+          poseVisibleRef.current = false;
+          setPoseVisible(false);
+        }
+      } else {
+        emptyFramesRef.current = 0;
+        if (!poseVisibleRef.current) {
+          poseVisibleRef.current = true;
+          setPoseVisible(true);
+        }
+      }
 
       if (landmarks.length > 0) {
         drawSkeleton(ctx, landmarks, w, h, config.landmarks);
@@ -292,9 +353,30 @@ export default function PoseEstimator({ onSessionSaved }: PoseEstimatorProps) {
     if (videoRef.current) videoRef.current.srcObject = null;
     setIsRunning(false);
     setAngle(null);
+    poseVisibleRef.current = false;
+    setPoseVisible(false);
   }, []);
 
   useEffect(() => () => stopSession(), [stopSession]);
+
+  // Switch the active camera without tearing down the pose model
+  const changeCamera = useCallback(async (newDeviceId: string) => {
+    setDeviceId(newDeviceId);
+    if (!isRunning || !videoRef.current) return;
+    try {
+      const oldStream = videoRef.current.srcObject as MediaStream | null;
+      oldStream?.getTracks().forEach((tr) => tr.stop());
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480, deviceId: { exact: newDeviceId } },
+      });
+      videoRef.current.srcObject = stream;
+      lastVideoTimeRef.current = -1;
+      await videoRef.current.play();
+    } catch (err) {
+      console.error("Camera switch failed:", err);
+      toast.error(t("pose.cameraError"));
+    }
+  }, [isRunning, t]);
 
   // ── Save ──────────────────────────────────────────────────────────────────
 
@@ -349,7 +431,7 @@ export default function PoseEstimator({ onSessionSaved }: PoseEstimatorProps) {
       <CardContent className="pt-4 space-y-4">
         {/* Controls */}
         <div className="flex items-center gap-3 flex-wrap">
-          <Select value={exercise} onValueChange={(v) => { setExercise(v); resetReps(); }} disabled={isRunning}>
+          <Select value={exercise} onValueChange={(v) => { setExercise(v); resetReps(); }}>
             <SelectTrigger className="w-44 bg-secondary border-border">
               <SelectValue />
             </SelectTrigger>
@@ -359,6 +441,21 @@ export default function PoseEstimator({ onSessionSaved }: PoseEstimatorProps) {
               ))}
             </SelectContent>
           </Select>
+
+          {cameras.length > 1 && (
+            <Select value={deviceId} onValueChange={changeCamera}>
+              <SelectTrigger className="w-52 bg-secondary border-border">
+                <SelectValue placeholder={t("pose.selectCamera", "Select camera")} />
+              </SelectTrigger>
+              <SelectContent>
+                {cameras.map((cam, i) => (
+                  <SelectItem key={cam.deviceId} value={cam.deviceId}>
+                    {cam.label || `${t("pose.camera", "Camera")} ${i + 1}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
 
           {!isRunning ? (
             <Button onClick={startSession} disabled={isLoading} className="gap-2">
@@ -406,8 +503,18 @@ export default function PoseEstimator({ onSessionSaved }: PoseEstimatorProps) {
 
         {/* Webcam + canvas overlay */}
         <div className="relative rounded-xl overflow-hidden bg-black aspect-video w-full max-w-xl mx-auto">
-          <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
-          <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
+          <video ref={videoRef} className="w-full h-full object-cover -scale-x-100" playsInline muted autoPlay />
+          <canvas ref={canvasRef} className="absolute inset-0 w-full h-full -scale-x-100" />
+          {isRunning && !poseVisible && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 text-center px-6">
+              <Camera className="w-10 h-10 text-yellow-400 animate-pulse" />
+              <p className="text-sm font-medium text-white">{t("pose.noBody", "No body detected")}</p>
+              <p className="text-xs text-white/70">{t("pose.noBodyHint", "Step back so your whole body is visible in the frame, with good lighting.")}</p>
+              {cameras.length > 1 && (
+                <p className="text-xs text-white/60">{t("pose.noBodyCamera", "Seeing a blank image? Pick a different camera above.")}</p>
+              )}
+            </div>
+          )}
           {!isRunning && !isLoading && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground">
               <Camera className="w-12 h-12 opacity-20" />

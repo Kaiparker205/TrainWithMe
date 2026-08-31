@@ -9,6 +9,7 @@ import {
 import * as THREE from "three";
 import AvatarGLBInner from "@/components/avatar/AvatarGLBInner";
 import type { AvatarAnimation } from "@/components/avatar/AvatarGLBInner";
+import OtherPlayers, { type OtherPlayer } from "@/components/zones/OtherPlayers";
 
 // ─── Controls ────────────────────────────────────────────────────────────────
 
@@ -365,9 +366,10 @@ interface GymSpace3DProps {
   pantsColor?: string;
   shoesColor?: string;
   bodyType?: string;
+  otherPlayers?: OtherPlayer[];
 }
 
-const GymSpace3D = ({ className = "", userName }: GymSpace3DProps) => {
+const GymSpace3D = ({ className = "", userName, otherPlayers }: GymSpace3DProps) => {
   const [nearbyEquipment, setNearbyEquipment] = useState<{ type: EquipmentType; name: string } | null>(null);
   const [isExercising, setIsExercising] = useState(false);
 
@@ -401,6 +403,7 @@ const GymSpace3D = ({ className = "", userName }: GymSpace3DProps) => {
             onNearEquipment={setNearbyEquipment}
             onExercising={setIsExercising}
           />
+          <OtherPlayers players={otherPlayers} />
 
           <ContactShadows position={[0, 0.01, 0]} opacity={0.6} scale={20} blur={2.5} far={10} />
 

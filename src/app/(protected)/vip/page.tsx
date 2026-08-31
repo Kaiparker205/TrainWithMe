@@ -21,8 +21,8 @@ import { AIVipProjection } from "@/components/subscription/AIVipProjection";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Profile {
-  is_vip: boolean | null;
-  is_verified: boolean | null;
+  isVip: boolean | null;
+  isVerified: boolean | null;
 }
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
@@ -131,9 +131,9 @@ const VipSubscription = () => {
           </p>
         </div>
 
-        {profile?.is_vip && <AIVipExecutiveSummary userData={{ status: "Elite", tier: "VIP" }} />}
+        {profile?.isVip && <AIVipExecutiveSummary userData={{ status: "Elite", tier: "VIP" }} />}
 
-        {!profile?.is_vip && <AIVipProjection userData={{ level: 10, currentXp: 450 }} />}
+        {!profile?.isVip && <AIVipProjection userData={{ level: 10, currentXp: 450 }} />}
 
         {/* VIP Card */}
         {vipPlan && (
@@ -142,7 +142,7 @@ const VipSubscription = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Crown className="w-6 h-6 text-yellow-400" /> {vipPlan.name}
-                {profile?.is_vip && (
+                {profile?.isVip && (
                   <Badge className="bg-gradient-to-r from-yellow-400 to-amber-500 text-black ms-2">
                     {t("vip.active")}
                   </Badge>
@@ -172,7 +172,7 @@ const VipSubscription = () => {
                 <PlanPriceDisplay plan={vipPlan} suffix={t("vip.perMonth")} />
               </VipGate>
 
-              {profile?.is_vip && (
+              {profile?.isVip && (
                 <Button
                   disabled
                   className="w-full bg-gradient-to-r from-yellow-400 to-amber-500 text-black font-bold opacity-60"
@@ -182,7 +182,7 @@ const VipSubscription = () => {
                 </Button>
               )}
 
-              {!profile?.is_vip && (
+              {!profile?.isVip && (
                 <Button
                   onClick={() => handlePurchase(vipPlan, setLoadingVip)}
                   disabled={loadingVip}
@@ -205,7 +205,7 @@ const VipSubscription = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Shield className="w-6 h-6 text-blue-400" /> {badgePlan.name}
-                {profile?.is_verified && (
+                {profile?.isVerified && (
                   <Badge className="bg-blue-500/20 text-blue-400 ms-2">{t("vip.active")}</Badge>
                 )}
               </CardTitle>
@@ -224,13 +224,13 @@ const VipSubscription = () => {
               <PlanPriceDisplay plan={badgePlan} suffix={t("vip.oneTime")} />
               <Button
                 onClick={() => handlePurchase(badgePlan, setLoadingBadge)}
-                disabled={loadingBadge || !!profile?.is_verified}
+                disabled={loadingBadge || !!profile?.isVerified}
                 className="w-full bg-gradient-to-r from-blue-400 to-blue-600 hover:from-blue-500 hover:to-blue-700 text-white font-bold"
               >
                 {loadingBadge
                   ? <Loader2 className="w-4 h-4 animate-spin me-2" />
                   : <Shield className="w-4 h-4 me-2" />}
-                {profile?.is_verified ? t("vip.alreadyVerified") : (badgePlan.cta ?? t("vip.getVerified"))}
+                {profile?.isVerified ? t("vip.alreadyVerified") : (badgePlan.cta ?? t("vip.getVerified"))}
               </Button>
             </CardContent>
           </Card>

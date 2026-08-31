@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcrypt";
 import authConfig from "./auth.config";
+import { addGuildXP } from "@/lib/challenges";
 
 const LOGIN_XP = 10;
 const LOGIN_XP_REASON = "🔑 Daily login";
@@ -23,6 +24,7 @@ async function awardDailyLoginXP(userId: string) {
 
     await prisma.$transaction(async (tx) => {
       await tx.xPTransaction.create({ data: { userId, amount: LOGIN_XP, reason: LOGIN_XP_REASON } });
+      await addGuildXP(tx, userId, LOGIN_XP);
 
       const profile = await tx.profile.findUnique({ where: { userId } });
       if (!profile) return;
@@ -58,6 +60,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   callbacks: {
+    ...authConfig.callbacks,
+    async signIn({ user }) {
+      if (!user?.id) return true;
+      const dbUser = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { isBanned: true },
+      });
+      return !dbUser?.isBanned;
+    },
     async jwt({ token, user }) {
       if (user) {
         // Fetch roles for the user
@@ -65,9 +76,27 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { userId: user.id },
           select: { role: true },
         });
-        // Simplification: take the first role or highest role
-        // You might want to store an array or a specific role
+        token.roles = userRoles.map((r) => r.role);
+        // Kept for backwards compatibility with code reading a single role
         token.role = userRoles.length > 0 ? userRoles[0].role : "USER";
+      }
+      // Periodically re-check ban status (revokes already-issued JWT sessions)
+      // and refresh roles so role changes propagate without re-login
+      if (token.sub) {
+        const now = Date.now();
+        const lastCheck = typeof token.banCheckedAt === "number" ? token.banCheckedAt : 0;
+        if (now - lastCheck > 5 * 60 * 1000) {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: token.sub },
+            select: { isBanned: true, roles: { select: { role: true } } },
+          });
+          if (dbUser?.isBanned) return null;
+          if (dbUser) {
+            token.roles = dbUser.roles.map((r) => r.role);
+            token.role = dbUser.roles.length > 0 ? dbUser.roles[0].role : "USER";
+          }
+          token.banCheckedAt = now;
+        }
       }
       return token;
     },
@@ -75,10 +104,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (token.sub && session.user) {
         session.user.id = token.sub;
         session.user.role = token.role as string;
+        session.user.roles = (token.roles as string[] | undefined) ?? [];
       }
       return session;
     },
-    ...authConfig.callbacks,
   },
   providers: [
     ...authConfig.providers,

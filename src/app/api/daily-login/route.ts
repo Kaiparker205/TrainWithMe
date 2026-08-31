@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { addGuildXP } from "@/lib/challenges";
 
 const DAILY_LOGIN_XP = 25;
 
@@ -36,6 +37,7 @@ export async function POST() {
       await tx.xPTransaction.create({
         data: { userId, amount: DAILY_LOGIN_XP, reason: "Daily Login Bonus" },
       });
+      await addGuildXP(tx, userId, DAILY_LOGIN_XP);
 
       const newXP = profile.xp + DAILY_LOGIN_XP;
       const newLevel = Math.floor(newXP / 100) + 1;

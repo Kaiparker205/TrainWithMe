@@ -11,6 +11,7 @@ const Hero = () => {
   const { t } = useTranslation();
   const [showVideo, setShowVideo] = useState(false);
   const heroImagePath = "/assets/images/hero-athlete.jpg";
+  const videoIntroPath = "/assets/videos/intro.mp4";
     return (
     <>
       <section
@@ -111,7 +112,7 @@ const Hero = () => {
               <X className="w-5 h-5" />
             </button>
             <iframe
-              src="https://www.youtube.com/embed/YOUR_VIDEO_ID?autoplay=1&rel=0"
+              src={videoIntroPath}
               title="Platform Introduction"
               className="w-full h-full"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"

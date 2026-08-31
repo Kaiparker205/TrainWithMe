@@ -31,6 +31,7 @@ const WeeklyChallengeCard = ({
   const hoursLeft = differenceInHours(endDate, now) % 24;
 
   const userGuildEntry = entries.find((e) => e.guild_id === userGuildId);
+  const userGuildPosition = userGuildEntry ? entries.indexOf(userGuildEntry) + 1 : null;
   const progressPercent = userGuildEntry
     ? Math.min(100, (userGuildEntry.current_progress / challenge.target_value) * 100)
     : 0;
@@ -69,6 +70,9 @@ const WeeklyChallengeCard = ({
               <Trophy className="w-4 h-4" />
               <span>{challenge.xp_reward} XP</span>
             </div>
+            <p className="text-[10px] text-muted-foreground mt-0.5">
+              🥇 {challenge.xp_reward} · 🥈 {Math.round(challenge.xp_reward * 0.5)} · 🥉 {Math.round(challenge.xp_reward * 0.25)}
+            </p>
           </div>
         </div>
       </CardHeader>
@@ -95,7 +99,14 @@ const WeeklyChallengeCard = ({
         {userGuildEntry && (
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
-              <span>Your Guild's Progress</span>
+              <span>
+                Your Guild's Progress
+                {userGuildPosition && (
+                  <span className="ml-2 text-xs font-semibold text-primary">
+                    #{userGuildPosition} of {entries.length}
+                  </span>
+                )}
+              </span>
               <span className="font-mono">
                 {(userGuildEntry.current_progress ?? 0).toLocaleString()} / {(challenge.target_value ?? 0).toLocaleString()}
               </span>
@@ -104,38 +115,51 @@ const WeeklyChallengeCard = ({
           </div>
         )}
 
-        {/* Top 3 guilds */}
+        {/* Full leaderboard */}
         {entries.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-sm font-medium">
               <Users className="w-4 h-4" />
               <span>Leaderboard</span>
+              <span className="text-xs text-muted-foreground font-normal">({entries.length} guilds)</span>
             </div>
-            <div className="space-y-1">
-              {entries.slice(0, 3).map((entry, index) => (
-                <div
-                  key={entry.id}
-                  className={`flex items-center justify-between py-2 px-3 rounded-lg ${
-                    index === 0
-                      ? "bg-yellow-500/10"
-                      : index === 1
-                      ? "bg-gray-300/10"
-                      : index === 2
-                      ? "bg-orange-500/10"
-                      : "bg-secondary/50"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-lg w-6">
-                      {index === 0 ? "🥇" : index === 1 ? "🥈" : "🥉"}
+            <div className="space-y-1 max-h-56 overflow-y-auto pr-1">
+              {entries.map((entry, index) => {
+                const isUserGuild = entry.guild_id === userGuildId;
+                return (
+                  <div
+                    key={entry.id}
+                    className={`flex items-center justify-between py-2 px-3 rounded-lg ${
+                      isUserGuild
+                        ? "bg-primary/10 ring-1 ring-primary/40"
+                        : index === 0
+                        ? "bg-yellow-500/10"
+                        : index === 1
+                        ? "bg-gray-300/10"
+                        : index === 2
+                        ? "bg-orange-500/10"
+                        : "bg-secondary/50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-bold text-lg w-6 shrink-0 text-center">
+                        {index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : (
+                          <span className="text-sm text-muted-foreground">{index + 1}</span>
+                        )}
+                      </span>
+                      <span className="font-medium truncate">{entry.guilds?.name || "Unknown Guild"}</span>
+                      {isUserGuild && (
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0 text-primary border-primary/40">
+                          You
+                        </Badge>
+                      )}
+                    </div>
+                    <span className="font-mono text-sm shrink-0 ml-2">
+                      {(entry.current_progress ?? 0).toLocaleString()}
                     </span>
-                    <span className="font-medium">{entry.guilds?.name || "Unknown Guild"}</span>
                   </div>
-                  <span className="font-mono text-sm">
-                    {(entry.current_progress ?? 0).toLocaleString()}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

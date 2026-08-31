@@ -30,6 +30,7 @@ const HeadFollowRig = ({ enabled }: HeadFollowRigProps) => {
 
 interface Avatar3DProps {
   animation?: AvatarAnimation;
+  skin?: string;
   headFollow?: boolean;
   enableControls?: boolean;
   className?: string;
@@ -44,6 +45,7 @@ interface Avatar3DProps {
 
 const Avatar3D = ({
   animation = "Standing",
+  skin,
   headFollow = false,
   enableControls = true,
   className = "",
@@ -65,7 +67,7 @@ const Avatar3D = ({
       <Suspense fallback={<AvatarFallback />}>
         <group position-y={-2}>
           <ContactShadows opacity={0.4} scale={5} blur={1} far={10} resolution={256} color="#000000" />
-          <AvatarGLBInner animation={animation} />
+          <AvatarGLBInner animation={animation} skin={skin} />
         </group>
         <Environment preset="sunset" />
       </Suspense>

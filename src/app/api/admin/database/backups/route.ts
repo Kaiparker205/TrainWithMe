@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { mysqlBin } from "@/lib/mysqlBin";
 import { exec } from "child_process";
 import { promisify } from "util";
 import fs from "fs";
@@ -70,7 +71,7 @@ export async function POST() {
     const filepath = path.join(BACKUPS_DIR, filename);
 
     const passwordFlag = db.password ? `-p${db.password}` : "";
-    const cmd = `mysqldump -h ${db.host} -P ${db.port} -u ${db.user} ${passwordFlag} --single-transaction --routines --triggers ${db.database}`;
+    const cmd = `${mysqlBin("mysqldump")} -h ${db.host} -P ${db.port} -u ${db.user} ${passwordFlag} --single-transaction --routines --triggers ${db.database}`;
 
     const { stdout } = await execAsync(cmd, { maxBuffer: 512 * 1024 * 1024 });
     fs.writeFileSync(filepath, stdout, "utf-8");

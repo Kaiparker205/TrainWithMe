@@ -4,16 +4,19 @@ import { OrbitControls, Sky, Environment, useKeyboardControls, KeyboardControls,
 import * as THREE from "three";
 import AvatarGLBInner from "@/components/avatar/AvatarGLBInner";
 import type { AvatarAnimation } from "@/components/avatar/AvatarGLBInner";
+import OtherPlayers, { type OtherPlayer } from "@/components/zones/OtherPlayers";
 
 useGLTF.preload("/models/Avatar.glb");
 
 interface OutdoorFieldProps {
+  userName?: string;
   skinTone?: string;
   hairColor?: string;
   shirtColor?: string;
   pantsColor?: string;
   shoesColor?: string;
   bodyType?: string;
+  otherPlayers?: OtherPlayer[];
 }
 
 enum Controls {
@@ -268,7 +271,8 @@ const OutdoorFieldScene = (props: OutdoorFieldProps) => {
       )}
       
       <MovableAvatar userName={props.userName} />
-      
+      <OtherPlayers players={props.otherPlayers} />
+
       <OrbitControls
         enableZoom={true}
         maxPolarAngle={Math.PI / 2.2}
@@ -288,6 +292,7 @@ interface OutdoorField3DProps {
   pantsColor?: string;
   shoesColor?: string;
   bodyType?: string;
+  otherPlayers?: OtherPlayer[];
 }
 
 const OutdoorField3D = (props: OutdoorField3DProps) => {

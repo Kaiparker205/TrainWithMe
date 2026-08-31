@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { mysqlBin } from "@/lib/mysqlBin";
 import { exec } from "child_process";
 import { promisify } from "util";
 import fs from "fs";
@@ -24,7 +25,7 @@ function parseDbUrl(url: string) {
 async function runRestore(sqlPath: string) {
   const db = parseDbUrl(process.env.DATABASE_URL!);
   const passwordFlag = db.password ? `-p${db.password}` : "";
-  const cmd = `mysql -h ${db.host} -P ${db.port} -u ${db.user} ${passwordFlag} ${db.database} < "${sqlPath}"`;
+  const cmd = `${mysqlBin("mysql")} -h ${db.host} -P ${db.port} -u ${db.user} ${passwordFlag} ${db.database} < "${sqlPath}"`;
   await execAsync(cmd, { maxBuffer: 512 * 1024 * 1024, shell: "cmd.exe" });
 }
 

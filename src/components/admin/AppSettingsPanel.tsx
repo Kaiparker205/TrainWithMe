@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Type, Globe, Settings, Save } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Type, Globe, Settings, Save, HelpCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -35,6 +36,12 @@ const defaultSettings: Record<string, string> = {
   primary_color: "#22c55e",
   enable_registration: "true",
   maintenance_mode: "false",
+  drivejs_dashboard_tour_enabled: "true",
+  drivejs_ai_coach_tour_enabled: "true",
+  drivejs_guilds_tour_enabled: "true",
+  drivejs_leaderboards_tour_enabled: "true",
+  drivejs_map_tour_enabled: "true",
+  drivejs_zones_tour_enabled: "true",
 };
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -190,6 +197,67 @@ export const AppSettingsPanel = () => {
                 <SelectItem value="true">{t("admin.settings.enabled", "Enabled")}</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Drive.js Tour Settings */}
+      <Card className="bg-card border-border">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <HelpCircle className="w-5 h-5" />
+            {t("admin.settings.drivejs", "Drive.js Tour Settings")}
+          </CardTitle>
+          <CardDescription>{t("admin.settings.drivejsDesc", "Control interactive tours for each page")}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="drivejs-dashboard">{t("admin.settings.dashboardTour", "Dashboard Tour")}</Label>
+            <Switch
+              id="drivejs-dashboard"
+              checked={form.drivejs_dashboard_tour_enabled === "true"}
+              onCheckedChange={(checked) => setForm({ ...form, drivejs_dashboard_tour_enabled: checked ? "true" : "false" })}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="drivejs-ai-coach">{t("admin.settings.aiCoachTour", "AI Coach Tour")}</Label>
+            <Switch
+              id="drivejs-ai-coach"
+              checked={form.drivejs_ai_coach_tour_enabled === "true"}
+              onCheckedChange={(checked) => setForm({ ...form, drivejs_ai_coach_tour_enabled: checked ? "true" : "false" })}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="drivejs-guilds">{t("admin.settings.guildsTour", "Guilds Tour")}</Label>
+            <Switch
+              id="drivejs-guilds"
+              checked={form.drivejs_guilds_tour_enabled === "true"}
+              onCheckedChange={(checked) => setForm({ ...form, drivejs_guilds_tour_enabled: checked ? "true" : "false" })}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="drivejs-leaderboards">{t("admin.settings.leaderboardsTour", "Leaderboards Tour")}</Label>
+            <Switch
+              id="drivejs-leaderboards"
+              checked={form.drivejs_leaderboards_tour_enabled === "true"}
+              onCheckedChange={(checked) => setForm({ ...form, drivejs_leaderboards_tour_enabled: checked ? "true" : "false" })}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="drivejs-map">{t("admin.settings.mapTour", "Map Tour")}</Label>
+            <Switch
+              id="drivejs-map"
+              checked={form.drivejs_map_tour_enabled === "true"}
+              onCheckedChange={(checked) => setForm({ ...form, drivejs_map_tour_enabled: checked ? "true" : "false" })}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="drivejs-zones">{t("admin.settings.zonesTour", "Zones Tour")}</Label>
+            <Switch
+              id="drivejs-zones"
+              checked={form.drivejs_zones_tour_enabled === "true"}
+              onCheckedChange={(checked) => setForm({ ...form, drivejs_zones_tour_enabled: checked ? "true" : "false" })}
+            />
           </div>
         </CardContent>
       </Card>

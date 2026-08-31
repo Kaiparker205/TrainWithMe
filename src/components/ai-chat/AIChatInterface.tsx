@@ -5,13 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Brain, Send, Loader2, User, Bot, Trash2, ChevronDown } from "lucide-react";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Brain, Send, Loader2, User, Bot, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
-import { OllamaTerminal } from "@/components/ai-coach/OllamaTerminal";
-import { Terminal } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -41,29 +38,13 @@ interface AIChatInterfaceProps {
   onPlanSaved?: () => void;
 }
 
-const MODELS = {
-  groq: [
-    { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B", badge: "Best" },
-    { id: "llama-3.1-8b-instant",    label: "Llama 3.1 8B",  badge: "Fast" },
-    { id: "mixtral-8x7b-32768",      label: "Mixtral 8x7B",  badge: "" },
-  ],
-  gemini: [
-    { id: "gemini-2.0-flash",  label: "Gemini 2.0 Flash", badge: "Fast" },
-    { id: "gemini-1.5-pro",    label: "Gemini 1.5 Pro",   badge: "Best" },
-    { id: "gemini-1.5-flash",  label: "Gemini 1.5 Flash", badge: "" },
-  ],
-  ollama: [
-    { id: "llama3.2:1b", label: "Llama 3.2 1B", badge: "Local" },
-  ],
-};
+const CHAT_MODEL = "openai/gpt-oss-120b";
 
 const AIChatInterface = ({ onPlanSaved }: AIChatInterfaceProps) => {
   const { t } = useTranslation();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [model, setModel] = useState("llama-3.3-70b-versatile");
-  const [terminalOpen, setTerminalOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -103,7 +84,7 @@ const AIChatInterface = ({ onPlanSaved }: AIChatInterfaceProps) => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model,
+          model: CHAT_MODEL,
           messages: messages.concat(userMessage).map((m) => ({
             role: m.role,
             content: m.content,
@@ -201,52 +182,6 @@ const AIChatInterface = ({ onPlanSaved }: AIChatInterfaceProps) => {
             {t("aiCoach.chatTitle")}
           </CardTitle>
           <div className="flex items-center gap-2">
-            <Select value={model} onValueChange={setModel} disabled={isLoading}>
-              <SelectTrigger className="h-8 text-xs w-44 bg-secondary border-border gap-1">
-                <SelectValue />
-                <ChevronDown className="w-3 h-3 opacity-50" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel className="text-xs text-muted-foreground px-2 py-1">Groq</SelectLabel>
-                  {MODELS.groq.map((m) => (
-                    <SelectItem key={m.id} value={m.id} className="text-xs">
-                      <span>{m.label}</span>
-                      {m.badge && <span className="ml-2 text-[10px] text-primary opacity-70">{m.badge}</span>}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-                <SelectGroup>
-                  <SelectLabel className="text-xs text-muted-foreground px-2 py-1">Gemini</SelectLabel>
-                  {MODELS.gemini.map((m) => (
-                    <SelectItem key={m.id} value={m.id} className="text-xs">
-                      <span>{m.label}</span>
-                      {m.badge && <span className="ml-2 text-[10px] text-blue-400 opacity-70">{m.badge}</span>}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-                <SelectGroup>
-                  <SelectLabel className="text-xs text-muted-foreground px-2 py-1">Ollama (Local)</SelectLabel>
-                  {MODELS.ollama.map((m) => (
-                    <SelectItem key={m.id} value={m.id} className="text-xs">
-                      <span>{m.label}</span>
-                      {m.badge && <span className="ml-2 text-[10px] text-emerald-500 opacity-70">{m.badge}</span>}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setTerminalOpen(true)}
-              className="h-8 px-2 bg-zinc-950 border-emerald-900/50 text-emerald-500 hover:text-emerald-400 hover:bg-emerald-950/30"
-            >
-              <Terminal className="w-3.5 h-3.5 mr-1.5" />
-              <span className="text-[10px] font-mono tracking-tighter uppercase">Local Runtime</span>
-            </Button>
-
             {messages.length > 0 && (
               <Button variant="ghost" size="sm" onClick={clearHistory} className="h-8 px-2">
                 <Trash2 className="w-3.5 h-3.5" />
@@ -254,7 +189,6 @@ const AIChatInterface = ({ onPlanSaved }: AIChatInterfaceProps) => {
             )}
           </div>
         </div>
-        <OllamaTerminal open={terminalOpen} onOpenChange={setTerminalOpen} />
       </CardHeader>
 
       <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">

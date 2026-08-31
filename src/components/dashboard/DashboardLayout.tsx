@@ -2,9 +2,14 @@
 import { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
-import { useHasRole } from "@/hooks/useAdminRoles";
+import { useHasRole, useIsAdmin } from "@/hooks/useAdminRoles";
+import { usePageAccess } from "@/hooks/usePageAccess";
+import { PageAccessGuard } from "@/components/dashboard/PageAccessGuard";
+import { useProfile } from "@/hooks/useProfile";
+import PageTourButton from "@/components/PageTourButton";
 import { Button } from "@/components/ui/button";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import {
@@ -29,8 +34,12 @@ import {
   Crown,
   ChevronDown,
   Handshake,
+  Gamepad2,
+  LibraryBig,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import CurrencySwitcher from "@/components/CurrencySwitcher";
@@ -46,22 +55,63 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Desktop sidebar visibility, persisted across sessions
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  useEffect(() => {
+    setSidebarHidden(localStorage.getItem("sidebar-hidden") === "true");
+  }, []);
+  const toggleSidebarHidden = () => {
+    setSidebarHidden((prev) => {
+      localStorage.setItem("sidebar-hidden", String(!prev));
+      return !prev;
+    });
+  };
   const { data: isSuperAdmin } = useHasRole("SUPER_ADMIN");
+  const { data: isAdmin } = useIsAdmin();
+
+  // Coach Portal is for coaches only; My Coach is for clients who already have an active coach.
+  const { data: myProfile } = useProfile();
+  const isCoach = !!(myProfile as any)?.isCoach;
+
+  const { data: myCoachRelation } = useQuery({
+    queryKey: ["dashboard-my-coach"],
+    queryFn: async () => {
+      const res = await fetch("/api/client/my-coach");
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+  const hasCoach = !!myCoachRelation;
+
+  const { canAccess, isLoading: accessLoading } = usePageAccess();
+  // Admin Panel link shows for super admins and roles granted the
+  // "/admin" overview page in the access matrix
+  const showAdminLink = !!isSuperAdmin || (!accessLoading && canAccess("/admin"));
 
   const standaloneItems = [
     { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
     { href: "/ai-coach", label: t("nav.aiCoach"), icon: Brain },
-  ];
+  ].filter((item) => canAccess(item.href));
 
   const navGroups = [
     {
-      label: t("nav.zonesTitle"),
+      label: t("nav.trainingTitle", "Training"),
       items: [
+        { href: "/exercises", label: t("nav.exercises", "Exercise Library"), icon: LibraryBig },
         { href: "/zones", label: t("nav.zones"), icon: Dumbbell },
         { href: "/plans", label: t("nav.plans"), icon: BookOpen },
+        { href: "/training", label: t("nav.training", "My Training"), icon: Dumbbell },
+        { href: "/sprint-games", label: t("nav.sprintGames", "Sprint Games"), icon: Gamepad2 },
+        { href: "/progress", label: t("nav.progress"), icon: TrendingUp },
+      ],
+    },
+    {
+      label: t("nav.coachingTitle", "Coaching"),
+      items: [
         { href: "/coaches", label: t("nav.coaches"), icon: Users },
-        { href: "/my-coach", label: t("nav.myCoach", "My Coach"), icon: Handshake },
-        { href: "/coach-dashboard", label: t("nav.coachDashboard"), icon: GraduationCap },
+        ...(hasCoach ? [{ href: "/my-coach", label: t("nav.myCoach", "My Coach"), icon: Handshake }] : []),
+        ...(isCoach ? [{ href: "/coach-dashboard", label: t("nav.coachDashboard"), icon: GraduationCap }] : []),
       ],
     },
     {
@@ -79,14 +129,17 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
       label: t("nav.personalTitle"),
       items: [
         { href: "/achievements", label: t("nav.achievements"), icon: Medal },
-        { href: "/training", label: t("nav.training", "My Training"), icon: Dumbbell },
-        { href: "/progress", label: t("nav.progress"), icon: TrendingUp },
         { href: "/map", label: t("nav.map"), icon: MapPin },
         { href: "/profile", label: t("nav.profile"), icon: User },
         { href: "/vip", label: t("nav.vipStore"), icon: Crown },
       ],
     },
-  ];
+  ]
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => canAccess(item.href)),
+    }))
+    .filter((group) => group.items.length > 0);
 
   const [openGroups, setOpenGroups] = useState<string[]>(
     navGroups
@@ -117,11 +170,26 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
         />
       )}
 
+      {/* Floating "show sidebar" button (desktop, when hidden) */}
+      {sidebarHidden && (
+        <button
+          onClick={toggleSidebarHidden}
+          title={t("nav.showSidebar", "Show sidebar")}
+          className={cn(
+            "hidden lg:flex fixed top-4 z-50 items-center justify-center w-9 h-9 rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors",
+            isRtl ? "right-4" : "left-4"
+          )}
+        >
+          <PanelLeftOpen className="w-5 h-5" />
+        </button>
+      )}
+
       {/* Sidebar */}
       <aside
         className={cn(
           "fixed lg:static inset-y-0 z-50 w-64 bg-card border-border transform transition-transform duration-200",
           isRtl ? "right-0 border-l" : "left-0 border-r",
+          sidebarHidden && "lg:hidden",
           sidebarOpen
             ? "translate-x-0"
             : isRtl
@@ -136,6 +204,13 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
               Train<span className="text-primary">With</span>Me
             </Link>
             <button
+              className="hidden lg:block text-muted-foreground hover:text-foreground transition-colors"
+              onClick={toggleSidebarHidden}
+              title={t("nav.hideSidebar", "Hide sidebar")}
+            >
+              <PanelLeftClose className="w-5 h-5" />
+            </button>
+            <button
               className="lg:hidden text-muted-foreground"
               onClick={() => setSidebarOpen(false)}
             >
@@ -146,6 +221,22 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
           {/* Navigation with scroll */}
           <nav className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-primary/20 scrollbar-track-transparent">
             <div className="space-y-1">
+              {/* Admin Panel — pinned to the top for roles with admin access */}
+              {showAdminLink && (
+                <Link
+                  href="/admin"
+                  onClick={() => setSidebarOpen(false)}
+                  className={`flex items-center gap-3 px-4 py-3 mb-2 rounded-lg border transition-colors ${
+                    pathname.startsWith("/admin")
+                      ? "bg-red-500/20 text-red-400 border-red-500/40"
+                      : "text-red-400 border-red-500/30 hover:bg-red-500/10"
+                  }`}
+                >
+                  <Crown className="w-5 h-5" />
+                  <span className="font-semibold">{t("nav.admin")}</span>
+                </Link>
+              )}
+
               {/* Standalone items */}
               {standaloneItems.map((item) => {
                 const isActive = pathname === item.href;
@@ -222,23 +313,6 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
             </div>
           </nav>
 
-          {/* Admin Link (only for super admins) */}
-          {isSuperAdmin && (
-            <div className="p-4 border-t border-border">
-              <Link
-                href="/admin"
-                className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-                  pathname === "/admin"
-                    ? "bg-red-500/20 text-red-400"
-                    : "text-red-400/70 hover:bg-red-500/10 hover:text-red-400"
-                }`}
-              >
-                <Crown className="w-5 h-5" />
-                <span className="font-medium">{t("nav.admin")}</span>
-              </Link>
-            </div>
-          )}
-
           {/* Language & Currency Switcher */}
           <div className="p-4 border-t border-border flex flex-col gap-2">
             <div className="flex items-center gap-2">
@@ -283,8 +357,13 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
         <AnnouncementBanner />
 
         {/* Page Content */}
-        <div className="p-6 lg:p-8">{children}</div>
+        <div className="p-6 lg:p-8" data-tour="page-content">
+          <PageAccessGuard>{children}</PageAccessGuard>
+        </div>
       </main>
+
+      {/* Floating "Start Tour" button — non-admins, pages without their own tour */}
+      <PageTourButton isAdmin={!!isSuperAdmin || !!isAdmin} />
     </div>
   );
 };

@@ -16,6 +16,11 @@ export interface GuildEvent {
   _count?: {
     participants: number;
   };
+  // snake_case aliases still used by parts of the UI
+  event_type?: string;
+  start_date?: string;
+  maxParticipants?: number | null;
+  max_participants?: number | null;
 }
 
 export const useGuildEvents = (guildId?: string) => {
@@ -52,11 +57,37 @@ export const useCreateGuildEvent = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(event),
       });
-      if (!response.ok) throw new Error("Failed to create event");
+      if (!response.ok) {
+        const message = await response.text().catch(() => "");
+        throw new Error(message || "Failed to create event");
+      }
       return response.json();
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["guild-events", variables.guildId] });
+    },
+  });
+};
+
+export const useConfirmParticipant = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ eventId, userId }: { eventId: string; userId: string }) => {
+      const response = await fetch(`/api/guilds/events/${eventId}/participants`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      if (!response.ok) {
+        const message = await response.text().catch(() => "");
+        throw new Error(message || "Failed to confirm participant");
+      }
+      return response.json();
+    },
+    onSuccess: (_, { eventId }) => {
+      queryClient.invalidateQueries({ queryKey: ["event-participants", eventId] });
+      queryClient.invalidateQueries({ queryKey: ["user-event-participation", eventId] });
     },
   });
 };

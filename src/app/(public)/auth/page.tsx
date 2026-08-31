@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Eye, EyeOff, Loader2, ArrowRight, Dumbbell, MapPin, User, Lock, Mail, Phone, CheckCircle2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, ArrowRight, Dumbbell, MapPin, User, Lock, Mail, CheckCircle2 } from "lucide-react";
 import { registerUser } from "@/actions/auth";
 import Image from "next/image";
 import { useTranslation } from "react-i18next";
@@ -26,7 +26,6 @@ const registerSchema = loginSchema.extend({
   confirmEmail: z.string().email("auth.invalidEmail"),
   fullName: z.string().trim().min(3, "auth.nameRequired"),
   location: z.string().trim().min(2, "auth.locationRequired"),
-  phoneNumber: z.string().optional(),
   termsAccepted: z.boolean().refine((val) => val === true, "auth.termsRequired"),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "auth.passwordsMatch",
@@ -43,12 +42,24 @@ type ErrorsType = {
   confirmPassword?: string;
   fullName?: string;
   location?: string;
-  phoneNumber?: string;
   termsAccepted?: string;
 };
 
 export default function AuthPage() {
+  return (
+    <Suspense fallback={null}>
+      <AuthPageContent />
+    </Suspense>
+  );
+}
+
+function AuthPageContent() {
   const { t } = useTranslation();
+  const searchParams = useSearchParams();
+  // Only allow internal, single-slash paths — never hand an external URL to router.push/signIn.
+  const rawCallbackUrl = searchParams.get("callbackUrl");
+  const callbackUrl =
+    rawCallbackUrl && rawCallbackUrl.startsWith("/") && !rawCallbackUrl.startsWith("//") ? rawCallbackUrl : null;
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [confirmEmail, setConfirmEmail] = useState("");
@@ -56,7 +67,6 @@ export default function AuthPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [location, setLocation] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
   // Forgot-password state
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -90,7 +100,6 @@ export default function AuthPage() {
       confirmPassword, 
       fullName, 
       location,
-      phoneNumber,
       termsAccepted
     });
 
@@ -104,7 +113,6 @@ export default function AuthPage() {
         confirmPassword: formatted.confirmPassword?._errors[0],
         fullName: formatted.fullName?._errors[0],
         location: formatted.location?._errors[0],
-        phoneNumber: formatted.phoneNumber?._errors[0],
         termsAccepted: formatted.termsAccepted?._errors[0],
       });
       return false;
@@ -141,14 +149,28 @@ export default function AuthPage() {
           title: t("auth.welcomeTitle"),
           description: t("auth.loginSuccess"),
         });
-        router.push("/dashboard");
+
+        // A callbackUrl (e.g. from a zone QR join link) always wins.
+        // Otherwise, super admins go straight to the admin panel.
+        let destination = callbackUrl ?? "/dashboard";
+        if (!callbackUrl) {
+          try {
+            const rolesRes = await fetch("/api/admin/roles");
+            if (rolesRes.ok) {
+              const roles = await rolesRes.json();
+              if (Array.isArray(roles) && roles.some((r: { role: string }) => r.role === "SUPER_ADMIN")) {
+                destination = "/admin";
+              }
+            }
+          } catch { /* fall back to dashboard */ }
+        }
+        router.push(destination);
       } else {
         const formData = new FormData();
         formData.append("email", email);
         formData.append("password", password);
         formData.append("fullName", fullName);
         formData.append("location", location);
-        formData.append("phoneNumber", phoneNumber);
         formData.append("termsAccepted", String(termsAccepted));
 
         startTransition(async () => {
@@ -171,7 +193,7 @@ export default function AuthPage() {
             email,
             password,
           });
-          router.push("/dashboard");
+          router.push(callbackUrl ?? "/dashboard");
           setLoading(false);
         });
       }
@@ -420,46 +442,27 @@ export default function AuthPage() {
             )}
 
             {!isLogin && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="phoneNumber" className={errors.phoneNumber ? "text-destructive" : ""}>{t("auth.phoneNumber")}</Label>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      id="phoneNumber"
-                      name="phoneNumber"
-                      placeholder="+33 6 00 00 00 00"
-                      value={phoneNumber}
-                      onChange={(e) => { setPhoneNumber(e.target.value); clearError("phoneNumber"); }}
-                      className={`pl-9 bg-secondary/50 border-input ${errors.phoneNumber ? "border-destructive focus-visible:ring-destructive" : ""}`}
-                    />
-                  </div>
-                  <p className="text-[10px] text-muted-foreground">{t("auth.verifyPhoneInProfile", "You can verify your phone number from your profile.")}</p>
-                  {errors.phoneNumber && <p className="text-xs text-destructive font-medium">{errors.phoneNumber}</p>}
+              <div className="flex items-start space-x-2 pt-2">
+                <input
+                  type="checkbox"
+                  id="terms"
+                  checked={termsAccepted}
+                  onChange={(e) => {
+                    setTermsAccepted(e.target.checked);
+                    clearError("termsAccepted");
+                  }}
+                  className={`mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary ${errors.termsAccepted ? "border-destructive" : ""}`}
+                />
+                <div className="grid gap-1.5 leading-none">
+                  <label
+                    htmlFor="terms"
+                    className={`text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 ${errors.termsAccepted ? "text-destructive" : ""}`}
+                  >
+                    {t("auth.acceptTerms")} <button type="button" onClick={() => window.open('/terms.pdf', '_blank')} className="text-primary hover:underline">{t("auth.termsAndConditions")}</button>
+                  </label>
+                  {errors.termsAccepted && <p className="text-xs text-destructive font-medium">{errors.termsAccepted}</p>}
                 </div>
-
-                <div className="flex items-start space-x-2 pt-2">
-                  <input
-                    type="checkbox"
-                    id="terms"
-                    checked={termsAccepted}
-                    onChange={(e) => {
-                      setTermsAccepted(e.target.checked);
-                      clearError("termsAccepted");
-                    }}
-                    className={`mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary ${errors.termsAccepted ? "border-destructive" : ""}`}
-                  />
-                  <div className="grid gap-1.5 leading-none">
-                    <label
-                      htmlFor="terms"
-                      className={`text-xs font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 ${errors.termsAccepted ? "text-destructive" : ""}`}
-                    >
-                      {t("auth.acceptTerms")} <button type="button" className="text-primary hover:underline">{t("auth.termsAndConditions")}</button>
-                    </label>
-                    {errors.termsAccepted && <p className="text-xs text-destructive font-medium">{errors.termsAccepted}</p>}
-                  </div>
-                </div>
-              </>
+              </div>
             )}
 
             <Button
@@ -489,8 +492,8 @@ export default function AuthPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <Button type="button" variant="outline" className="h-11 bg-background active:scale-[0.98] transition-all" onClick={() => signIn("google")}>
+          <div className="grid grid-cols-1 gap-4">
+            <Button type="button" variant="outline" className="h-11 bg-background active:scale-[0.98] transition-all" onClick={() => signIn("google", callbackUrl ? { callbackUrl } : undefined)}>
               <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -498,12 +501,6 @@ export default function AuthPage() {
                 <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
               </svg>
               Google
-            </Button>
-            <Button type="button" variant="outline" className="h-11 bg-background" onClick={() => toast({ title: t("auth.comingSoon")})}>
-              <svg className="mr-2 h-4 w-4 fill-current" viewBox="0 0 24 24">
-                <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/>
-              </svg>
-              Facebook
             </Button>
           </div>
 

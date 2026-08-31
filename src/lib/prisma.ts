@@ -7,22 +7,28 @@ const globalForPrisma = global as unknown as {
 
 function createPrismaClient() {
   if (!process.env.DATABASE_URL) {
+    console.error("DATABASE_URL environment variable is missing");
     throw new Error("DATABASE_URL environment variable is missing");
   }
   
-  const dbUrl = new URL(process.env.DATABASE_URL);
-  
-  const adapter = new PrismaMariaDb({
-    host: dbUrl.hostname,
-    port: parseInt(dbUrl.port, 10) || 3306,
-    user: dbUrl.username,
-    password: dbUrl.password,
-    database: dbUrl.pathname.slice(1), // remove leading slash
-    connectionLimit: 10,
-  });
+  try {
+    const dbUrl = new URL(process.env.DATABASE_URL);
+    
+    const adapter = new PrismaMariaDb({
+      host: dbUrl.hostname,
+      port: parseInt(dbUrl.port, 10) || 3306,
+      user: dbUrl.username,
+      password: dbUrl.password,
+      database: dbUrl.pathname.slice(1), // remove leading slash
+      connectionLimit: 10,
+    });
 
-  console.log("Initializing Prisma Client with adapter...");
-  return new PrismaClient({ adapter, log: ["query", "error", "warn"] });
+    console.log("Initializing Prisma Client with adapter...");
+    return new PrismaClient({ adapter, log: ["error", "warn"] });
+  } catch (error) {
+    console.error("Failed to create Prisma client:", error);
+    throw new Error(`Failed to create Prisma client: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
 }
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();

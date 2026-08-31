@@ -1,0 +1,1022 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// --- Core User & Profile ---
+
+enum AppRole {
+  SUPER_ADMIN
+  ADMIN
+  MODERATOR
+  USER
+}
+
+model User {
+  id            String    @id @default(uuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  password      String?
+  phoneNumber   String?
+  phoneVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  termsAccepted Boolean   @default(false)
+  termsAcceptedAt DateTime?
+
+  isBanned      Boolean   @default(false)
+  bannedAt      DateTime?
+  banReason     String?
+  
+  profile       Profile?
+  roles         UserRole[]
+  accounts      Account[]
+  sessions      Session[]
+  
+  // Relationships
+  interests     UserSportInterest[]
+  zoneMemberships ZoneMember[]
+  zoneParticipations ZoneParticipant[]
+  coachClients  CoachClient[]    @relation("Client")
+  coachAthletes CoachClient[]    @relation("Coach")
+  bookings      CoachBooking[]   @relation("UserBookings")
+  coachBookings CoachBooking[]   @relation("CoachBookings")
+  sentMessages  CoachMessage[]   @relation("SentMessages")
+  receivedMessages CoachMessage[] @relation("ReceivedMessages")
+  reviews       CoachReview[]    @relation("UserReviews")
+  coachReviews  CoachReview[]    @relation("CoachReviews")
+  
+  xpTransactions XPTransaction[]
+  milestones    UserMilestone[]
+  achievements  UserAchievement[]
+  streaks       WorkoutStreak[]
+  
+  guildMemberships GuildMember[]
+  eventRegistrations GuildEventParticipant[]
+  sentGuildInvitations     GuildInvitation[] @relation("InvitedBy")
+  receivedGuildInvitations GuildInvitation[] @relation("InvitedUser")
+  posts         CommunityPost[]
+  comments      PostComment[]
+  likes         PostLike[]
+  
+  trainingVideos TrainingVideo[]
+  aiCoachMessages AICoachMessage[]
+  
+  partnershipsAsUser1 TrainingPartner[] @relation("User1")
+  partnershipsAsUser2 TrainingPartner[] @relation("User2")
+  
+  avatar        UserAvatar?
+  unlockedAvatarItems UserAvatarItem[]
+  
+  progress      UserProgress[]
+  workoutLogs   WorkoutLog[]
+  foodEntries   FoodEntry[]
+  subscription  Subscription?
+  userTraductions UserTraduction[]
+  
+  createdZones  SportZone[]      @relation("ZoneCreator")
+  zoneMessages  ZoneMessage[]
+
+  follows       UserFollow[]     @relation("Follower")
+  followedBy    UserFollow[]     @relation("Following")
+
+  guides        GuildGuide[]
+  guideComments GuildGuideComment[]
+}
+
+model UserFollow {
+  id          String   @id @default(uuid())
+  followerId  String
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followingId String
+  following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+}
+
+model Profile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name        String?
+  avatarUrl   String?
+  bio          String?   @db.Text
+  location     String?
+  xp           Int       @default(0)
+  level        Int       @default(1)
+  isVip        Boolean   @default(false)
+  isVerified   Boolean   @default(false)
+  vipExpiresAt DateTime?
+  isCoach      Boolean   @default(false)
+  fitnessLevel String?
+  yearsExperience Int?   @default(0)
+  hourlyRate   Float?    @default(0)
+  specialties  Json?     // Array of strings
+  rating       Float?    @default(0)
+  totalReviews Int       @default(0)
+
+  rankId      String?
+  rank        Rank?    @relation(fields: [rankId], references: [id])
+
+  lastLoginAt DateTime?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model UserRole {
+  id      String   @id @default(uuid())
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role    AppRole  @default(USER)
+
+  @@unique([userId, role])
+}
+
+model PagePermission {
+  id        String   @id @default(uuid())
+  path      String   @unique // e.g. "/dashboard" — also covers sub-paths like "/dashboard/x"
+  label     String
+  roles     Json     // array of AppRole strings allowed to access the page
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model SystemAnnouncement {
+  id          String    @id @default(uuid())
+  title       String
+  content     String    @db.Text
+  type        String    @default("info")
+  isActive    Boolean   @default(true)
+  startTime   DateTime?
+  endTime     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// --- Code / Lookup Table (Sports, Categories, etc.) ---
+
+model Code {
+  id                  Int      @id @default(autoincrement())
+  type                String   // e.g. "SPORT", "CATEGORY", "SKILL_LEVEL"
+  arabicDescription   String
+  frenchDescription   String
+  englishDescription  String
+  category            String?  // optional grouping label
+  parentType          String?  // references another Code.type for hierarchy
+  order               Int?     // display order within a group
+  exploitable         Boolean  @default(true) // whether it is active/selectable
+
+  @@index([type])
+  @@index([parentType])
+}
+
+// --- Sport Zones & Interests ---
+
+model SportZone {
+  id          String   @id @default(uuid())
+  name        String   @unique // fitness, team, combat, outdoor
+  description String?  @db.Text
+  category    String?  // fitness, team_sports, combat_sports, outdoor_sports
+  iconUrl     String?
+  latitude    Float?
+  longitude   Float?
+  address     String?
+  startDate   DateTime?
+  endDate     DateTime?
+  qrCode      String?  @unique // Unique QR code for the zone
+  trainingArea String? // gym, outdoor_field, boxing_ring, swimming_pool — 3D environment shown in the zone
+
+  creatorId   String?
+  creator     User?    @relation("ZoneCreator", fields: [creatorId], references: [id])
+
+  interests   UserSportInterest[]
+  members     ZoneMember[]
+  participants ZoneParticipant[]
+  posts       CommunityPost[]
+  messages    ZoneMessage[]
+}
+
+model UserSportInterest {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zoneId      String
+  zone        SportZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, zoneId])
+}
+
+model ZoneMember {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zoneId      String
+  zone        SportZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  joinedAt    DateTime  @default(now())
+  lastActiveAt DateTime?
+
+  @@unique([userId, zoneId])
+}
+
+model ZoneMessage {
+  id          String    @id @default(uuid())
+  zoneId      String
+  zone        SportZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  senderId    String
+  sender      User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  content     String    @db.Text // JSON payload: {type: "text"|"image"|"video"|"audio"|"file", ...}
+  createdAt   DateTime  @default(now())
+
+  @@index([zoneId, createdAt])
+}
+
+model ZoneParticipant {
+  id          String   @id @default(uuid())
+  zoneId      String
+  zone        SportZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scannedAt   DateTime @default(now())
+  confirmedAt DateTime?
+  confirmedBy String?  // User ID of zone creator who confirmed
+  status      String   @default("PENDING") // PENDING, CONFIRMED, REJECTED
+  xpAwarded   Boolean  @default(false)
+
+  @@unique([zoneId, userId])
+}
+
+// --- Training & Coaching ---
+
+model TrainingPlan {
+  id          String   @id @default(uuid())
+  title       String
+  description String?  @db.Text
+  coachId     String
+  
+  exercises   PlanExercise[]
+  schedules   PlanSchedule[]
+  exports     PlanExport[]
+  coachClients CoachClient[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PlanExercise {
+  id            String       @id @default(uuid())
+  planId        String
+  plan          TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  name          String
+  sets          Int
+  reps          String?
+  duration      Int?         // in seconds
+  rest          Int?         // in seconds
+  dayOfWeek     Int?         // 0-6
+  order         Int
+}
+
+model PlanSchedule {
+  id            String       @id @default(uuid())
+  planId        String
+  plan          TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  dayOfWeek     Int          // 0-6
+  startTime     String?      // HH:mm
+  endTime       String?      // HH:mm
+  sessionName   String?
+  focusArea     String?
+  notes         String?      @db.Text
+}
+
+model PlanExport {
+  id            String       @id @default(uuid())
+  planId        String
+  plan          TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exportFormat  String       // PDF, JSON, etc.
+  exportedAt    DateTime     @default(now())
+}
+
+model CoachClient {
+  id            String        @id @default(uuid())
+  coachId       String
+  coach         User          @relation("Coach", fields: [coachId], references: [id])
+  clientId      String
+  client        User          @relation("Client", fields: [clientId], references: [id])
+  planId        String?
+  plan          TrainingPlan? @relation(fields: [planId], references: [id])
+  nutritionPlanId String?
+  nutritionPlan NutritionPlan? @relation(fields: [nutritionPlanId], references: [id])
+  
+  status        String        @default("ACTIVE") // ACTIVE, COMPLETED, CANCELLED
+  createdAt     DateTime      @default(now())
+
+  @@unique([coachId, clientId])
+}
+
+model CoachBooking {
+  id            String   @id @default(uuid())
+  coachId       String
+  coach         User     @relation("CoachBookings", fields: [coachId], references: [id])
+  userId        String
+  user          User     @relation("UserBookings", fields: [userId], references: [id])
+  scheduledAt   DateTime
+  duration      Int      @default(60) // in minutes
+  status        String   @default("PENDING") // PENDING, CONFIRMED, CANCELLED
+  notes         String?  @db.Text
+  createdAt     DateTime @default(now())
+}
+
+model CoachMessage {
+  id            String   @id @default(uuid())
+  senderId      String
+  sender        User     @relation("SentMessages", fields: [senderId], references: [id])
+  receiverId    String
+  receiver      User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  content       String   @db.Text
+  isRead        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+}
+
+model CoachPortfolio {
+  id            String   @id @default(uuid())
+  coachId       String
+  title         String
+  description   String?  @db.Text
+  imageUrl      String?
+  category      String?  // Transformation, Certification, etc.
+  createdAt     DateTime @default(now())
+}
+
+model CoachReview {
+  id            String   @id @default(uuid())
+  coachId       String
+  coach         User     @relation("CoachReviews", fields: [coachId], references: [id])
+  reviewerId    String
+  reviewer      User     @relation("UserReviews", fields: [reviewerId], references: [id])
+  rating        Int
+  comment       String?  @db.Text
+  createdAt     DateTime @default(now())
+}
+
+model NutritionPlan {
+  id            String   @id @default(uuid())
+  title       String
+  description String?  @db.Text
+  coachId     String
+
+  goal          String?
+  dailyCalories Int?
+  proteinGrams  Float?
+  carbsGrams    Float?
+  fatGrams      Float?
+
+  meals         NutritionMeal[]
+  coachClients  CoachClient[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model NutritionMeal {
+  id              String        @id @default(uuid())
+  nutritionPlanId String
+  nutritionPlan   NutritionPlan @relation(fields: [nutritionPlanId], references: [id], onDelete: Cascade)
+  name            String
+  calories        Int?
+  protein         Float?
+  carbs           Float?
+  fats            Float?
+  dayOfWeek       Int?          // 0-6
+  mealTime        String?       // Breakfast, Lunch, Dinner, Snack
+  ingredients     String?       @db.Text
+  instructions    String?       @db.Text
+  order           Int           @default(0)
+}
+
+// --- Gamification & Progression ---
+
+model XPTransaction {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount        Int
+  reason        String
+  createdAt     DateTime @default(now())
+}
+
+model XPMilestone {
+  id            String   @id @default(uuid())
+  threshold     Int      @unique
+  bonusXP       Int      @default(0)
+  rewardBadgeUrl String?
+  
+  userMilestones UserMilestone[]
+}
+
+model UserMilestone {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestoneId   String
+  milestone     XPMilestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  achievedAt    DateTime    @default(now())
+
+  @@unique([userId, milestoneId])
+}
+
+model Rank {
+  id            String   @id @default(uuid())
+  name          String   @unique // Bronze, Silver, Gold, Platinum, Diamond
+  minLevel      Int
+  badge3DModelUrl String?
+  
+  profiles      Profile[]
+}
+
+model Achievement {
+  id                  String   @id @default(uuid())
+  name                String   @unique
+  description         String?  @db.Text
+  descriptionFr       String?  @db.Text
+  descriptionAr       String?  @db.Text
+  category            String   // Workout, Streak, XP, Social
+  iconUrl             String?
+  requirement_type    String   @default("custom")
+  requirement_value   Int      @default(1)
+  xp_reward           Int      @default(0)
+  rarity              String   @default("common")
+  createdAt           DateTime @default(now())
+
+  userAchievements    UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  unlockedAt    DateTime    @default(now())
+
+  @@unique([userId, achievementId])
+}
+
+model WorkoutStreak {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currentStreak Int      @default(0)
+  longestStreak Int      @default(0)
+  multiplier    Float    @default(1.0)
+  lastWorkoutAt DateTime?
+}
+
+model StreakMilestone {
+  id                String   @id @default(uuid())
+  dayThreshold      Int      @unique
+  rewardDescription String
+  iconUrl           String?
+  bonusXp           Int      @default(0)
+}
+
+// --- Guilds & Communities ---
+
+model Guild {
+  id            String   @id @default(uuid())
+  name          String   @unique
+  description   String?  @db.Text
+  logoUrl       String?
+  level         Int      @default(1)
+  xp            Int      @default(0)
+
+  members       GuildMember[]
+  events        GuildEvent[]
+  challengeEntries GuildChallengeEntry[]
+  invitations   GuildInvitation[]
+  guides        GuildGuide[]
+  posts         CommunityPost[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model GuildInvitation {
+  id          String   @id @default(uuid())
+  guildId     String
+  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  invitedById String
+  invitedBy   User     @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation("InvitedUser", fields: [userId], references: [id], onDelete: Cascade)
+  status      String   @default("PENDING") // PENDING, ACCEPTED, DECLINED
+  createdAt   DateTime @default(now())
+
+  @@unique([guildId, userId])
+}
+
+model GuildMember {
+  id            String   @id @default(uuid())
+  guildId       String
+  guild         Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role          String   @default("MEMBER") // LEADER, OFFICER, MEMBER
+  joinedAt      DateTime @default(now())
+
+  @@unique([guildId, userId])
+}
+
+model GuildEvent {
+  id            String   @id @default(uuid())
+  guildId       String
+  guild         Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?  @db.Text
+  location      String?
+  latitude      Float?
+  longitude     Float?
+  startTime     DateTime
+  endTime       DateTime?
+  
+  participants  GuildEventParticipant[]
+
+  createdAt     DateTime @default(now())
+}
+
+model GuildEventParticipant {
+  id            String     @id @default(uuid())
+  eventId       String
+  event         GuildEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  registeredAt  DateTime   @default(now())
+  confirmed     Boolean    @default(false)
+  confirmedAt   DateTime?
+
+  @@unique([eventId, userId])
+}
+
+model WeeklyChallenge {
+  id            String   @id @default(uuid())
+  title         String
+  description   String?  @db.Text
+  type          String   // XP_RACE, WORKOUT_COUNT, etc.
+  targetValue   Int      @default(0)
+  xpReward      Int      @default(0)
+  startDate     DateTime
+  endDate       DateTime
+  isActive      Boolean  @default(true)
+  settledAt     DateTime?
+  
+  guildEntries  GuildChallengeEntry[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model GuildChallengeEntry {
+  id            String          @id @default(uuid())
+  challengeId   String
+  challenge     WeeklyChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  guildId       String
+  guild         Guild           @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  score         Float           @default(0)
+  rank          Int?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([challengeId, guildId])
+}
+
+model GuildGuide {
+  id        String   @id @default(uuid())
+  guildId   String
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title     String
+  content   String   @db.Text
+  comments  GuildGuideComment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model GuildGuideComment {
+  id        String     @id @default(uuid())
+  guideId   String
+  guide     GuildGuide @relation(fields: [guideId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String     @db.Text
+  createdAt DateTime   @default(now())
+}
+
+model CommunityPost {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  zoneId        String?
+  zone          SportZone? @relation(fields: [zoneId], references: [id])
+  guildId       String?
+  guild         Guild?   @relation(fields: [guildId], references: [id], onDelete: SetNull)
+  content       String   @db.Text
+  mediaUrls     Json?    // Array of URLs
+  achievementId String?
+
+  moderationStatus String @default("approved") // approved | flagged | rejected
+
+  comments      PostComment[]
+  likes         PostLike[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model PostComment {
+  id            String        @id @default(uuid())
+  postId        String
+  post          CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content       String        @db.Text
+  createdAt     DateTime      @default(now())
+}
+
+model PostLike {
+  id            String        @id @default(uuid())
+  postId        String
+  post          CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+
+// --- AI & Video ---
+
+model TrainingVideo {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoUrl      String
+  title         String?
+  duration      Int?     // in seconds
+  
+  analysis      AIAnalysis?
+  
+  createdAt     DateTime @default(now())
+}
+
+model AIAnalysis {
+  id            String   @id @default(uuid())
+  videoId       String   @unique
+  video         TrainingVideo @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  feedback      String?  @db.Text
+  overallScore  Float?
+  formScore     Float?
+  techniqueScore Float?
+  improvements  Json?    // Array of strings
+  movementData  Json?    // Movement points, angles, etc.
+  processedAt   DateTime @default(now())
+}
+
+model AICoachMessage {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role          String   // USER, ASSISTANT
+  content       String   @db.Text
+  createdAt     DateTime @default(now())
+}
+
+// --- Location & Training Partners ---
+
+model TrainingLocation {
+  id            String   @id @default(uuid())
+  name          String
+  description   String?  @db.Text
+  address       String?
+  latitude      Float
+  longitude     Float
+  category      String?  // GYM, PARK, COURT, etc.
+  rating        Float?   @default(0.0)
+  
+  createdAt     DateTime @default(now())
+}
+
+model TrainingPartner {
+  id            String   @id @default(uuid())
+  user1Id       String
+  user1         User     @relation("User1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2Id       String
+  user2         User     @relation("User2", fields: [user2Id], references: [id], onDelete: Cascade)
+  status        String   @default("PENDING") // PENDING, ACCEPTED, BLOCKED
+  createdAt     DateTime @default(now())
+
+  @@unique([user1Id, user2Id])
+}
+
+// --- 3D Avatar System ---
+
+model AvatarItem {
+  id            String   @id @default(uuid())
+  name          String
+  category      String   // HAIR, SHIRT, PANTS, SHOES, ACCESSORY
+  modelUrl      String
+  rarity        String   @default("COMMON") // COMMON, RARE, EPIC, LEGENDARY
+  
+  userAvatars   UserAvatarItem[]
+}
+
+model UserAvatar {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  equippedHairId  String?
+  equippedShirtId String?
+  equippedPantsId String?
+  equippedShoesId String?
+  equippedAccessoryId String?
+  
+  settings      Json?    // Colors, scale, etc.
+  
+  updatedAt     DateTime @updatedAt
+}
+
+model UserAvatarItem {
+  id            String     @id @default(uuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId        String
+  item          AvatarItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  unlockedAt    DateTime   @default(now())
+
+  @@unique([userId, itemId])
+}
+
+// --- Leaderboards & Stats ---
+
+model LeaderboardStat {
+  id            String   @id @default(uuid())
+  type          String   // USER, COACH, GUILD
+  entityId      String
+  entityName    String
+  score         Float
+  rank          Int
+  period        String   // DAILY, WEEKLY, MONTHLY, ALL_TIME
+  updatedAt     DateTime @default(now())
+
+  @@index([type, period, score])
+}
+
+// --- App Configuration ---
+
+model UserProgress {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  category    String   // weight, bodyfat, calories, etc.
+  value       Float
+  unit        String
+  notes       String?  @db.Text
+  recordedAt  DateTime @default(now())
+
+  @@index([userId, recordedAt])
+}
+
+model Subscription {
+  id                String   @id // Stripe Subscription ID
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  status            String   // active, trialing, past_due, canceled
+  priceId           String
+  productId         String
+  cancelAtPeriodEnd Boolean  @default(false)
+  currentPeriodEnd  DateTime
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model AppSetting {
+  id            String   @id @default(uuid())
+  key           String   @unique
+  value         String   @db.Text
+  description   String?
+  updatedAt     DateTime @updatedAt
+}
+
+model AiPrompt {
+  id            String   @id @default(uuid())
+  action        String   @unique // e.g. "daily_motivation"
+  systemPrompt  String?  @db.Text
+  userTemplate  String   @db.Text
+  description   String?
+  updatedAt     DateTime @updatedAt
+}
+
+// --- Translation System ---
+
+model Traduction {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  descAr    String?  @db.Text
+  descFr    String?  @db.Text
+  descEng   String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userTraductions UserTraduction[]
+}
+
+model UserTraduction {
+  id           String     @id @default(uuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  traductionId String
+  traduction   Traduction @relation(fields: [traductionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([userId, traductionId])
+}
+
+model OTP {
+  id        String   @id @default(uuid())
+  phone     String
+  code      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+}
+
+model Account {
+  id                 String  @id @default(uuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?  @db.Text
+  access_token       String?  @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?  @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  email     String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+// --- Personal Training & Food Logs ---
+
+model WorkoutLog {
+  id        String             @id @default(uuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  notes     String?            @db.Text
+  loggedAt  DateTime           @default(now())
+  exercises WorkoutLogExercise[]
+
+  @@index([userId, loggedAt])
+}
+
+model WorkoutLogExercise {
+  id           String     @id @default(uuid())
+  workoutLogId String
+  workoutLog   WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  name         String
+  sets         Int        @default(1)
+  reps         String?
+  duration     Int?       // seconds
+  rest         Int?       // seconds
+  order        Int        @default(0)
+}
+
+model FoodEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  mealTime  String?  // Breakfast, Lunch, Dinner, Snack
+  calories  Int?
+  protein   Float?
+  carbs     Float?
+  fats      Float?
+  notes     String?  @db.Text
+  loggedAt  DateTime @default(now())
+
+  @@index([userId, loggedAt])
+}
+
+// --- Subscription Plans ---
+
+model Plan {
+  id                   String        @id @default(uuid())
+  slug                 String        @unique // "free" | "pro" | "vip" | "verified_badge"
+  nameAr               String
+  nameFr               String
+  nameEng              String
+  monthlyPriceUsd      Float         @default(0)
+  yearlyPriceUsd       Float         @default(0)
+  stripeProductId      String?
+  stripePriceIdMonthly String?
+  stripePriceIdYearly  String?
+  stripeMode           String        @default("subscription") // "subscription" | "payment"
+  isPopular            Boolean       @default(false)
+  isActive             Boolean       @default(true)
+  order                Int           @default(0)
+  link                 String        @default("/auth")
+  ctaAr                String?
+  ctaFr                String?
+  ctaEng               String?
+
+  features             PlanFeature[]
+
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+}
+
+model PlanFeature {
+  id      String @id @default(uuid())
+  planId  String
+  plan    Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  descAr  String
+  descFr  String
+  descEng String
+  order   Int    @default(0)
+}
+
+// --- Exercise Library ---
+
+model Exercise {
+  id               String   @id
+  name             String   @unique
+  primaryMuscle    String
+  secondaryMuscles Json     // String[]
+  equipment        String
+  difficulty       String
+  force            String
+  sets             String
+  reps             String
+  instructions     Json     // String[]
+  tips             Json     // String[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([primaryMuscle])
+  @@index([difficulty])
+  @@index([equipment])
+}
+
+// --- Exchange Rates ---
+
+model ExchangeRate {
+  id        String   @id @default(uuid())
+  currency  String   @unique // e.g. "USD", "MAD"
+  rate      Float    // rate relative to USD
+  updatedAt DateTime @updatedAt
+}

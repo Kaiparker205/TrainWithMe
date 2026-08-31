@@ -9,7 +9,7 @@ import { useWorkoutStreak } from "@/hooks/useWorkoutStreaks";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { TrendingUp, Users, Calendar, Dumbbell, Plus, Brain, Shield, Zap, Target, ChevronRight, Loader2, Flame, Trophy, Medal } from "lucide-react";
+import { TrendingUp, Users, Calendar, Dumbbell, Plus, Brain, Shield, Zap, Target, ChevronRight, Loader2, Flame, Trophy, Medal, HelpCircle } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { RankBadge } from "@/components/gamification/RankBadge";
@@ -20,6 +20,9 @@ import { formatDistanceToNow } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { AIDashboardMotivation } from "@/components/dashboard/AIDashboardMotivation";
 import { AIDashboardDirective } from "@/components/dashboard/AIDashboardDirective";
+import { useEffect, useRef } from "react";
+import { driver } from "driver.js";
+import "driver.js/dist/driver.css";
 
 // Lazy load 3D model for performance and disable SSR to avoid ReactCurrentOwner errors
 const Rank3DModel = dynamic(() => import("@/components/gamification/Rank3DModel"), { 
@@ -40,6 +43,88 @@ const Dashboard = () => {
   const { data: xpTransactions } = useXPTransactions();
   const { data: userGuild } = useUserGuild();
   const { data: streak } = useWorkoutStreak();
+  const driverRef = useRef<any>(null);
+  const hasSeenTour = useRef(false);
+
+  const startTour = () => {
+    if (driverRef.current) {
+      driverRef.current.drive();
+    } else {
+      const driverObj = driver({
+        showProgress: true,
+        steps: [
+          {
+            element: '#xp-progress',
+            popover: {
+              title: t('dashboard.tour.xpProgressTitle', 'XP Progress'),
+              description: t('dashboard.tour.xpProgressDesc', 'Track your experience points and see how much XP you need to reach the next level.'),
+            },
+          },
+          {
+            element: '#stats-grid',
+            popover: {
+              title: t('dashboard.tour.statsTitle', 'Your Stats'),
+              description: t('dashboard.tour.statsDesc', 'View your daily streak, total XP, current level, and weekly workout count.'),
+            },
+          },
+          {
+            element: '#workout-streak',
+            popover: {
+              title: t('dashboard.tour.streakTitle', 'Workout Streak'),
+              description: t('dashboard.tour.streakDesc', 'Track your workout streak and earn XP multipliers for consistent training.'),
+            },
+          },
+          {
+            element: '#weekly-performance',
+            popover: {
+              title: t('dashboard.tour.weeklyTitle', 'Weekly Performance'),
+              description: t('dashboard.tour.weeklyDesc', 'View your weekly workout progress, trends, and consistency score.'),
+            },
+          },
+          {
+            element: '#quick-actions',
+            popover: {
+              title: t('dashboard.tour.actionsTitle', 'Quick Actions'),
+              description: t('dashboard.tour.actionsDesc', 'Access AI Coach, Guilds, Leaderboards, Achievements, and Training Map from here.'),
+            },
+          },
+          {
+            element: '#ai-coach-btn',
+            popover: {
+              title: t('dashboard.tour.aiCoachTitle', 'AI Coach'),
+              description: t('dashboard.tour.aiCoachDesc', 'Get personalized workout advice and motivation from your AI fitness coach.'),
+            },
+          },
+          {
+            element: '#log-progress-btn',
+            popover: {
+              title: t('dashboard.tour.logProgressTitle', 'Log Progress'),
+              description: t('dashboard.tour.logProgressDesc', 'Record your workouts and track your fitness journey.'),
+            },
+          },
+        ],
+        onCloseClick: () => {
+          localStorage.setItem('drivejs_dashboard_tour_seen', 'true');
+        },
+        onDestroyed: () => {
+          localStorage.setItem('drivejs_dashboard_tour_seen', 'true');
+        },
+      });
+
+      driverRef.current = driverObj;
+      driverObj.drive();
+    }
+  };
+
+  useEffect(() => {
+    const tourEnabled = localStorage.getItem('drivejs_dashboard_tour_enabled') !== 'false';
+    const hasSeenDashboardTour = localStorage.getItem('drivejs_dashboard_tour_seen');
+
+    if (tourEnabled && !hasSeenDashboardTour && !hasSeenTour.current) {
+      hasSeenTour.current = true;
+      startTour();
+    }
+  }, [t]);
 
   const workoutsThisWeek = progress?.filter(p => {
     const weekAgo = new Date();
@@ -129,7 +214,7 @@ const Dashboard = () => {
                   {t("dashboard.rank", { rank: userXP?.rank || "Bronze" })}
                 </span>
               </div>
-              <div className="mt-3 max-w-xs">
+              <div className="mt-3 max-w-xs" id="xp-progress">
                 <XPProgress xp={userXP?.xp || 0} level={userXP?.level || 1} />
               </div>
               <div className="mt-4">
@@ -141,15 +226,24 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 items-start">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={startTour}
+              className="self-start"
+            >
+              <HelpCircle className="w-4 h-4 mr-2" />
+              {t('dashboard.startTour', 'Start Tour')}
+            </Button>
             <Link href="/ai-coach">
-              <Button variant="outline">
+              <Button variant="outline" id="ai-coach-btn">
                 <Brain className="w-4 h-4 mr-2" />
                 {t("nav.aiCoach")}
               </Button>
             </Link>
             <Link href="/progress">
-              <Button className="bg-primary hover:bg-primary/90">
+              <Button className="bg-primary hover:bg-primary/90" id="log-progress-btn">
                 <Plus className="w-4 h-4 mr-2" />
                 {t("dashboard.logProgress")}
               </Button>
@@ -166,7 +260,7 @@ const Dashboard = () => {
         }} />
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="stats-grid">
           {stats.map((stat) => (
             <Card key={stat.title} className="bg-card border-border">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -188,7 +282,7 @@ const Dashboard = () => {
         </div>
 
         {/* Subscription and Streak Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" id="workout-streak">
           <div className="lg:col-span-2">
             <StreakDisplay />
           </div>
@@ -198,7 +292,7 @@ const Dashboard = () => {
         {/* Analytics Row */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Weekly Performance */}
-          <Card className="bg-card border-border lg:col-span-2">
+          <Card className="bg-card border-border lg:col-span-2" id="weekly-performance">
             <CardHeader>
               <CardTitle className="font-heading flex items-center gap-2">
                 <TrendingUp className="w-5 h-5 text-primary" />
@@ -265,7 +359,7 @@ const Dashboard = () => {
         </div>
 
         {/* Quick Actions */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4" id="quick-actions">
           <Link href="/ai-coach" className="block">
             <Card className="bg-gradient-to-br from-primary/20 to-primary/5 border-primary/30 card-hover h-full">
               <CardContent className="pt-6">

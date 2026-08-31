@@ -1,20 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-
-async function isAdmin(userId: string): Promise<boolean> {
-  const userRole = await prisma.userRole.findFirst({
-    where: { userId, role: "SUPER_ADMIN" },
-  });
-  return !!userRole;
-}
+import { requirePageRole } from "@/lib/requirePageRole";
 
 export async function GET() {
   try {
-    const session = await auth();
-    if (!session?.user?.id || !(await isAdmin(session.user.id))) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const guard = await requirePageRole("/admin/announcements");
+    if (guard.error) return guard.error;
 
     const announcements = await prisma.systemAnnouncement.findMany({
       orderBy: { createdAt: "desc" },
@@ -40,10 +31,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth();
-    if (!session?.user?.id || !(await isAdmin(session.user.id))) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const guard = await requirePageRole("/admin/announcements");
+    if (guard.error) return guard.error;
 
     const body = await req.json();
     const { title, content, announcement_type, is_active, start_time, end_time } = body;

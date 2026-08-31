@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { MapPin, Loader2 } from "lucide-react";
+import { MapPin, Loader2, LocateFixed } from "lucide-react";
 
 // Fix default Leaflet icons
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -42,7 +42,8 @@ interface LocationPickerMapProps {
 export function LocationPickerMap({ value, onChange, height = "220px" }: LocationPickerMapProps) {
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(false);
-  
+  const [locating, setLocating] = useState(false);
+
   useEffect(() => { setMounted(true); }, []);
 
   async function handlePick(lat: number, lng: number) {
@@ -62,11 +63,24 @@ export function LocationPickerMap({ value, onChange, height = "220px" }: Locatio
     }
   }
 
+  function handleUseCurrentLocation() {
+    if (!navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        await handlePick(pos.coords.latitude, pos.coords.longitude);
+        setLocating(false);
+      },
+      () => setLocating(false)
+    );
+  }
+
   if (!mounted) return <div style={{ height }} className="bg-muted animate-pulse rounded-lg" />;
 
+  // Default to Morocco's Maamora forest (between Rabat and Kénitra) when no location is picked yet
   const center: [number, number] = value
     ? [value.lat, value.lng]
-    : [40.7128, -74.006];
+    : [34.05, -6.45];
 
   return (
     <div className="space-y-2">
@@ -79,6 +93,20 @@ export function LocationPickerMap({ value, onChange, height = "220px" }: Locatio
           <ClickHandler onPick={handlePick} />
           {value && <Marker position={[value.lat, value.lng]} />}
         </MapContainer>
+
+        <button
+          type="button"
+          onClick={handleUseCurrentLocation}
+          disabled={locating || loading}
+          className="absolute top-2 right-2 z-10 bg-background/90 border border-border rounded-md px-2 py-1.5 text-xs flex items-center gap-1.5 shadow hover:bg-background transition-colors disabled:opacity-60"
+        >
+          {locating ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <LocateFixed className="w-3.5 h-3.5 text-primary" />
+          )}
+          Use current location
+        </button>
 
         {loading && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/60 z-10">

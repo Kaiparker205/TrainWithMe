@@ -32,7 +32,6 @@ export async function POST(req: Request) {
     const { title, description, dailyCalories, proteinGrams, carbsGrams, fatGrams, goal } = body;
 
     const plan = await prisma.nutritionPlan.create({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       data: {
         coachId: session.user.id,
         title,
@@ -42,7 +41,7 @@ export async function POST(req: Request) {
         carbsGrams,
         fatGrams,
         goal,
-      } as any,
+      },
     });
 
     return NextResponse.json(plan);

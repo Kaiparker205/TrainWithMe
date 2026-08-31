@@ -13,6 +13,8 @@ import {
   Line,
   BarChart,
   Bar,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -22,6 +24,7 @@ import {
   Cell,
 } from "recharts";
 import { useAnalytics } from "@/hooks/useAnalytics";
+import { AIAnalyticsInsights } from "./AIAnalyticsInsights";
 import {
   Users,
   Activity,
@@ -31,6 +34,11 @@ import {
   Award,
   Flame,
   Crown,
+  UserPlus,
+  Ban,
+  GraduationCap,
+  Shield,
+  Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -162,6 +170,97 @@ export const AnalyticsDashboard = () => {
         </Card>
       </div>
 
+      {/* Community Makeup Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+              <Users className="w-3 h-3" />
+              {t("admin.metrics.totalUsers", "Total Users")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{analytics.engagementMetrics.totalUsers}</div>
+            <p className="text-xs text-muted-foreground">{t("admin.metrics.registered", "registered")}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+              <UserPlus className="w-3 h-3" />
+              {t("admin.metrics.newUsers", "New Users")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-400">
+              +{analytics.engagementMetrics.newUsers}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("admin.metrics.inPeriod", "in this period")}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+              <Zap className="w-3 h-3" />
+              {t("admin.metrics.active7d", "Active (7d)")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-400">
+              {analytics.engagementMetrics.activeUsers7d}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("admin.metrics.loggedWorkout", "logged a workout")}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+              <Crown className="w-3 h-3" />
+              {t("admin.metrics.vipMembers", "VIP Members")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-yellow-400">
+              {analytics.engagementMetrics.vipMembers}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("admin.metrics.paying", "paying members")}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+              <GraduationCap className="w-3 h-3" />
+              {t("admin.metrics.coaches", "Coaches")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-purple-400">
+              {analytics.engagementMetrics.coaches}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("admin.metrics.activeCoaches", "on the platform")}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+              <Ban className="w-3 h-3" />
+              {t("admin.metrics.banned", "Banned")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-400">
+              {analytics.engagementMetrics.bannedUsers}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("admin.metrics.bannedUsers", "banned accounts")}</p>
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Charts Row */}
       <div className="grid md:grid-cols-2 gap-6">
         {/* User Growth Chart */}
@@ -235,6 +334,88 @@ export const AnalyticsDashboard = () => {
                 <Bar dataKey="posts" fill="#3b82f6" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ChartContainer>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* XP Earned + Role Distribution */}
+      <div className="grid md:grid-cols-2 gap-6">
+        <Card className="bg-card border-border">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Zap className="w-5 h-5 text-yellow-500" />
+              {t("admin.charts.xpEarned", "XP Earned")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer
+              config={{
+                xp: { label: t("admin.charts.xp", "XP"), color: "#eab308" },
+              }}
+              className="h-[300px]"
+            >
+              <AreaChart data={analytics.xpPerDay}>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                <XAxis
+                  dataKey="date"
+                  className="text-xs"
+                  tick={{ fill: "hsl(var(--muted-foreground))" }}
+                />
+                <YAxis
+                  className="text-xs"
+                  tick={{ fill: "hsl(var(--muted-foreground))" }}
+                />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <Area
+                  type="monotone"
+                  dataKey="xp"
+                  stroke="#eab308"
+                  fill="#eab308"
+                  fillOpacity={0.25}
+                  strokeWidth={2}
+                />
+              </AreaChart>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card border-border">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-primary" />
+              {t("admin.charts.roleDistribution", "Role Distribution")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={{}} className="h-[300px]">
+              <PieChart>
+                <Pie
+                  data={analytics.roleDistribution}
+                  dataKey="count"
+                  nameKey="role"
+                  cx="50%"
+                  cy="50%"
+                  outerRadius={100}
+                  label
+                >
+                  {analytics.roleDistribution.map((_, i) => (
+                    <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                  ))}
+                </Pie>
+                <ChartTooltip content={<ChartTooltipContent />} />
+              </PieChart>
+            </ChartContainer>
+            <div className="flex flex-wrap gap-3 justify-center mt-2">
+              {analytics.roleDistribution.map((r, i) => (
+                <span key={r.role} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full inline-block"
+                    style={{ backgroundColor: COLORS[i % COLORS.length] }}
+                  />
+                  {r.role} ({r.count})
+                </span>
+              ))}
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -321,7 +502,52 @@ export const AnalyticsDashboard = () => {
             </div>
           </CardContent>
         </Card>
+
+        {/* Top Guilds */}
+        <Card className="bg-card border-border">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-primary" />
+              {t("admin.charts.topGuilds", "Top Guilds")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {analytics.guildStats.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-6">
+                {t("admin.charts.noGuilds", "No guilds yet")}
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {analytics.guildStats.slice(0, 5).map((guild, idx) => (
+                  <div
+                    key={guild.guild}
+                    className="flex items-center justify-between p-2 rounded-lg bg-secondary/50"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline" className="bg-secondary">
+                        #{idx + 1}
+                      </Badge>
+                      <span className="font-medium">{guild.guild}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-sm">
+                      <span className="text-muted-foreground">
+                        <Users className="w-3 h-3 inline mr-1" />
+                        {guild.members}
+                      </span>
+                      <span className="text-primary font-medium">
+                        {guild.xp.toLocaleString()} XP
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
+
+      {/* AI Analysis */}
+      <AIAnalyticsInsights days={timeRange} />
     </div>
   );
 };

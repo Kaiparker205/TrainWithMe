@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import {
-  Brain, Upload, Video, CheckCircle, AlertCircle, Loader2, Sparkles,
+  Brain, Upload, Video, CheckCircle, Loader2, Sparkles,
   MessageSquare, Crown, Dumbbell, Salad, TrendingUp, Flame, Plus, Trash2,
   ChevronDown, ChevronRight, X, Camera, Wand2, Activity, RefreshCw,
   CheckCircle2, Shield, Utensils,
@@ -25,8 +25,6 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { ProGate } from "@/components/subscription/ProGate";
 import { useSubscription } from "@/hooks/useSubscription";
-import { OllamaTerminal } from "@/components/ai-coach/OllamaTerminal";
-import { Terminal } from "lucide-react";
 import { AINutritionAudit } from "@/components/training/AINutritionAudit";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -37,12 +35,12 @@ import {
 interface Zone { id: string; name: string }
 
 interface TrainingVideo {
-  id: string; title: string; video_url: string;
-  status: "pending" | "analyzing" | "completed" | "failed"; created_at: string;
+  id: string; title: string; videoUrl: string;
+  createdAt: string;
 }
 interface AIAnalysis {
-  id: string; video_id: string; overall_score: number;
-  form_score: number; technique_score: number;
+  id: string; videoId: string; overallScore: number;
+  formScore: number; techniqueScore: number;
   feedback: string | null; improvements: unknown[] | null;
 }
 
@@ -392,7 +390,6 @@ const AICoach = () => {
 
   // ── Video state ──
   const [title, setTitle] = useState("");
-  const [terminalOpen, setTerminalOpen] = useState(false);
   const [selectedZone, setSelectedZone] = useState<string>("");
   const [exerciseName, setExerciseName] = useState("");
   const [selectedFileName, setSelectedFileName] = useState<string>("");
@@ -577,7 +574,7 @@ const AICoach = () => {
   });
 
   // ── Helpers ──
-  const getAnalysisForVideo = (videoId: string) => analyses?.find((a) => a.video_id === videoId);
+  const getAnalysisForVideo = (videoId: string) => analyses?.find((a) => a.videoId === videoId);
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -594,7 +591,7 @@ const AICoach = () => {
   };
   const handleAnalyze = (video: TrainingVideo) => {
     const zone = zones?.find((z) => z.id === selectedZone);
-    analyzeVideo.mutate({ videoId: video.id, videoUrl: video.video_url, sportType: zone?.name, exerciseName });
+    analyzeVideo.mutate({ videoId: video.id, videoUrl: video.videoUrl, sportType: zone?.name, exerciseName });
   };
   const updateEx = (i: number, field: keyof ExerciseRow, val: string) =>
     setExercises((prev) => prev.map((ex, idx) => idx === i ? { ...ex, [field]: val } : ex));
@@ -615,18 +612,8 @@ const AICoach = () => {
           <p className="text-muted-foreground">{t("aiCoach.subtitle")}</p>
         </div>
         <div className="ml-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setTerminalOpen(true)}
-            className="hidden sm:flex items-center gap-2 bg-zinc-950 border-emerald-900/50 text-emerald-500 hover:text-emerald-400 hover:bg-emerald-950/30 font-mono text-[10px] tracking-tighter uppercase"
-          >
-            <Terminal className="w-4 h-4" />
-            Local AI System
-          </Button>
         </div>
       </div>
-      <OllamaTerminal open={terminalOpen} onOpenChange={setTerminalOpen} />
 
       <Tabs defaultValue="chat">
         <TabsList className="flex w-full overflow-x-auto h-auto min-h-12 bg-secondary/50 rounded-xl p-1 gap-0.5 flex-nowrap">
@@ -1039,28 +1026,28 @@ const AICoach = () => {
                       <Card key={video.id} className="bg-card border-border">
                         <CardContent className="p-4 space-y-4">
                           <div className="aspect-video rounded-lg overflow-hidden bg-muted">
-                            <video src={video.video_url} controls className="w-full h-full object-cover" />
+                            <video src={video.videoUrl} controls className="w-full h-full object-cover" />
                           </div>
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <h3 className="font-medium">{video.title}</h3>
-                              <p className="text-sm text-muted-foreground">{formatDistanceToNow(new Date(video.created_at), { addSuffix: true })}</p>
+                              <p className="text-sm text-muted-foreground">
+                                {video.createdAt ? formatDistanceToNow(new Date(video.createdAt), { addSuffix: true }) : ""}
+                              </p>
                             </div>
                             <div className="flex items-center gap-1">
-                              {video.status === "completed" && <CheckCircle className="w-5 h-5 text-green-500" />}
-                              {video.status === "analyzing" && <Loader2 className="w-5 h-5 text-primary animate-spin" />}
-                              {video.status === "failed" && <AlertCircle className="w-5 h-5 text-destructive" />}
+                              {analysis && <CheckCircle className="w-5 h-5 text-green-500" />}
                             </div>
                           </div>
                           {analysis ? (
                             <div className="space-y-3 p-3 rounded-lg bg-muted/50">
                               <div className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-primary" /><span className="font-medium">{t("aiCoach.aiAnalysis")}</span></div>
                               <div className="grid grid-cols-3 gap-2 text-center">
-                                <div><div className="text-2xl font-bold text-primary">{analysis.overall_score}</div><div className="text-xs text-muted-foreground">{t("aiCoach.scoreOverall")}</div></div>
-                                <div><div className="text-2xl font-bold">{analysis.form_score}</div><div className="text-xs text-muted-foreground">{t("aiCoach.scoreForm")}</div></div>
-                                <div><div className="text-2xl font-bold">{analysis.technique_score}</div><div className="text-xs text-muted-foreground">{t("aiCoach.scoreTechnique")}</div></div>
+                                <div><div className="text-2xl font-bold text-primary">{analysis.overallScore}</div><div className="text-xs text-muted-foreground">{t("aiCoach.scoreOverall")}</div></div>
+                                <div><div className="text-2xl font-bold">{analysis.formScore}</div><div className="text-xs text-muted-foreground">{t("aiCoach.scoreForm")}</div></div>
+                                <div><div className="text-2xl font-bold">{analysis.techniqueScore}</div><div className="text-xs text-muted-foreground">{t("aiCoach.scoreTechnique")}</div></div>
                               </div>
-                              <Progress value={analysis.overall_score ?? 0} className="h-2" />
+                              <Progress value={analysis.overallScore ?? 0} className="h-2" />
                               {analysis.feedback && <p className="text-sm">{analysis.feedback}</p>}
                               {Array.isArray(analysis.improvements) && analysis.improvements.length > 0 && (
                                 <ul className="text-sm text-muted-foreground space-y-1">
@@ -1068,11 +1055,11 @@ const AICoach = () => {
                                 </ul>
                               )}
                             </div>
-                          ) : video.status === "pending" ? (
+                          ) : (
                             <Button onClick={() => handleAnalyze(video)} disabled={analyzeVideo.isPending} className="w-full">
                               {analyzeVideo.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />{t("aiCoach.analyzingBtn")}</> : <><Brain className="w-4 h-4 mr-2" />{t("aiCoach.analyzeWithAI")}</>}
                             </Button>
-                          ) : null}
+                          )}
                         </CardContent>
                       </Card>
                     );

@@ -18,11 +18,11 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { VipBadge, VerifiedBadge } from "@/components/profile/VipBadge";
-import CreateGuildFromProfile from "@/components/profile/CreateGuildFromProfile";
-import AvatarCustomizer from "@/components/avatar/AvatarCustomizer";
+import AvatarGallery from "@/components/avatar/AvatarGallery";
+import Avatar3DGallery from "@/components/avatar/Avatar3DGallery";
 import {
-  Loader2, Save, Crown, Shield, Users, Phone, Mail, Lock,
-  CheckCircle2, Eye, EyeOff, MapPin, Tag, X, UserCircle, Sparkles,
+  Loader2, Save, Crown, Shield, Phone, Mail, Lock,
+  CheckCircle2, Eye, EyeOff, MapPin, Tag, X, UserCircle, Sparkles, PersonStanding,
 } from "lucide-react";
 import { AIProfileBio } from "@/components/profile/AIProfileBio";
 import { AIPhysioAnalysis } from "@/components/profile/AIPhysioAnalysis";
@@ -393,9 +393,9 @@ const Profile = () => {
             <Sparkles className="w-4 h-4" />
             <span className="hidden sm:inline">{t("profile.avatar", "Avatar")}</span>
           </TabsTrigger>
-          <TabsTrigger value="guild" className="flex items-center gap-1.5">
-            <Users className="w-4 h-4" />
-            <span className="hidden sm:inline">{t("profile.guild", "Guild")}</span>
+          <TabsTrigger value="avatar3d" className="flex items-center gap-1.5">
+            <PersonStanding className="w-4 h-4" />
+            <span className="hidden sm:inline">{t("profile.avatar3d", "3D Avatar")}</span>
           </TabsTrigger>
           <TabsTrigger value="security" className="flex items-center gap-1.5">
             <Shield className="w-4 h-4" />
@@ -421,8 +421,8 @@ const Profile = () => {
                     </AvatarFallback>
                   </Avatar>
                   <div>
-                    <Button type="button" variant="outline" size="sm">{t("profile.changePhoto", "Change Photo")}</Button>
-                    <p className="text-xs text-muted-foreground mt-1">{t("profile.photoHint", "JPG, PNG or GIF. Max 2MB.")}</p>
+                    <p className="text-sm font-medium">{formData.name || t("profile.title", "My Profile")}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{t("profile.avatarTabHint", "Choose your avatar in the Avatar tab — level up to unlock more!")}</p>
                   </div>
                 </div>
 
@@ -559,24 +559,12 @@ const Profile = () => {
 
         {/* ── Avatar Tab ── */}
         <TabsContent value="avatar" className="mt-4">
-          <AvatarCustomizer />
+          <AvatarGallery />
         </TabsContent>
 
-        {/* ── Guild Tab ── */}
-        <TabsContent value="guild" className="mt-4">
-          <Card className="bg-card border-border">
-            <CardHeader>
-              <CardTitle className="font-heading flex items-center gap-2">
-                <Users className="w-5 h-5" /> {t("profile.guild", "Guild")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">
-                {t("profile.guildDesc", "Create your own guild and invite other athletes to join!")}
-              </p>
-              <CreateGuildFromProfile />
-            </CardContent>
-          </Card>
+        {/* ── 3D Avatar Tab (same avatar used in zones) ── */}
+        <TabsContent value="avatar3d" className="mt-4">
+          <Avatar3DGallery />
         </TabsContent>
 
         {/* ── Security Tab ── */}

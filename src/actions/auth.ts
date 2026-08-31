@@ -9,7 +9,6 @@ export async function registerUser(formData: FormData) {
   const password = formData.get("password") as string;
   const fullName = formData.get("fullName") as string;
   const location = formData.get("location") as string;
-  const phoneNumber = formData.get("phoneNumber") as string;
   const termsAccepted = formData.get("termsAccepted") === "true";
 
   if (!email || !password || !fullName || !location) {
@@ -30,8 +29,6 @@ export async function registerUser(formData: FormData) {
       data: {
         email,
         password: hashedPassword,
-        phoneNumber: phoneNumber,
-        phoneVerified: true, 
         termsAccepted: termsAccepted,
         termsAcceptedAt: termsAccepted ? new Date() : null,
         profile: {

@@ -1,14 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/auth";
+import { requirePageRole } from "@/lib/requirePageRole";
 
 async function requireSuperAdmin() {
-  const session = await auth();
-  if (!session?.user?.id) return null;
-  const role = await prisma.userRole.findFirst({
-    where: { userId: session.user.id, role: "SUPER_ADMIN" },
-  });
-  return role ? session.user.id : null;
+  const guard = await requirePageRole("/admin/plans");
+  return guard.error ? null : guard.session.user.id;
 }
 
 export async function GET() {

@@ -13,7 +13,7 @@ export async function GET(
       return new NextResponse("ID is required", { status: 400 });
     }
 
-    const zone = await (prisma as any).sportZone.findUnique({
+    let zone = await (prisma as any).sportZone.findUnique({
       where: { id },
       include: {
         _count: {
@@ -24,6 +24,16 @@ export async function GET(
 
     if (!zone) {
       return new NextResponse("Zone not found", { status: 404 });
+    }
+
+    // Older zones may predate QR generation — create one on demand
+    if (!zone.qrCode) {
+      const qrCode = `ZONE_${zone.id}_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
+      zone = await (prisma as any).sportZone.update({
+        where: { id },
+        data: { qrCode },
+        include: { _count: { select: { members: true } } },
+      });
     }
 
     const formattedZone = {
@@ -50,10 +60,18 @@ export async function PATCH(
 
     const { id } = await params;
     const json = await req.json();
-    const { name, description, iconUrl, category, latitude, longitude, address } = json;
+    const { name, description, iconUrl, category, latitude, longitude, address, trainingArea, startDate, endDate } = json;
 
     if (!id) {
       return new NextResponse("ID is required", { status: 400 });
+    }
+
+    const existing = await prisma.sportZone.findUnique({ where: { id } });
+    if (!existing) {
+      return new NextResponse("Zone not found", { status: 404 });
+    }
+    if (existing.creatorId !== session.user.id) {
+      return NextResponse.json({ error: "Only the zone creator can edit this zone" }, { status: 403 });
     }
 
     const zone = await (prisma as any).sportZone.update({
@@ -66,6 +84,9 @@ export async function PATCH(
         ...(latitude !== undefined && { latitude }),
         ...(longitude !== undefined && { longitude }),
         ...(address !== undefined && { address }),
+        ...(trainingArea !== undefined && { trainingArea }),
+        ...(startDate !== undefined && { startDate: startDate ? new Date(startDate) : null }),
+        ...(endDate !== undefined && { endDate: endDate ? new Date(endDate) : null }),
       },
     });
 
@@ -90,6 +111,14 @@ export async function DELETE(
 
     if (!id) {
       return new NextResponse("ID is required", { status: 400 });
+    }
+
+    const existing = await prisma.sportZone.findUnique({ where: { id } });
+    if (!existing) {
+      return new NextResponse("Zone not found", { status: 404 });
+    }
+    if (existing.creatorId !== session.user.id) {
+      return NextResponse.json({ error: "Only the zone creator can delete this zone" }, { status: 403 });
     }
 
     const zone = await (prisma as any).sportZone.delete({

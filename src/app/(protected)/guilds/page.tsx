@@ -213,7 +213,7 @@ const Guilds = () => {
   const [newGuild, setNewGuild] = useState({ name: "", description: "", zone_id: "" });
 
   // Create event form
-  const [newEvent, setNewEvent] = useState({ title: "", description: "", event_type: "meetup", start_date: "", max_participants: "", xp_reward: 50 });
+  const [newEvent, setNewEvent] = useState({ title: "", description: "", event_type: "meetup", start_date: "", max_participants: "" });
   const [eventLocation, setEventLocation] = useState<PickedLocation | null>(null);
 
   // Settings form (pre-filled on mount)
@@ -269,10 +269,13 @@ const Guilds = () => {
   const canInvite = isLeader || isOfficer;
   const canManage = isLeader || isOfficer;
 
-  // XP progress: every 1000 XP per level
+  // XP progress: reaching the next level costs (current level × 1000) XP
   const guild       = userGuild?.guilds;
-  const xpPerLevel  = (guild?.level ?? 1) * 1000;
-  const xpProgress  = guild ? Math.min(100, ((guild.xp ?? 0) % xpPerLevel) / xpPerLevel * 100) : 0;
+  const guildLevel  = guild?.level ?? 1;
+  const xpPerLevel  = guildLevel * 1000;
+  // XP already spent on previous levels: 1000 + 2000 + ... = 500 × L × (L−1)
+  const xpIntoLevel = guild ? Math.max(0, (guild.xp ?? 0) - 500 * guildLevel * (guildLevel - 1)) : 0;
+  const xpProgress  = guild ? Math.min(100, xpIntoLevel / xpPerLevel * 100) : 0;
 
   // Sorted leaderboard
   const leaderboard = [...guildMembers].sort((a, b) => (b.profiles?.level ?? 0) - (a.profiles?.level ?? 0));
@@ -315,14 +318,14 @@ const Guilds = () => {
       event_type: newEvent.event_type, start_date: new Date(newEvent.start_date).toISOString(), end_date: null,
       location: eventLocation?.address ?? null,
       max_participants: newEvent.max_participants ? parseInt(newEvent.max_participants) : null,
-      xp_reward: newEvent.xp_reward,
     }, {
       onSuccess: () => {
         setCreateEventOpen(false);
-        setNewEvent({ title: "", description: "", event_type: "meetup", start_date: "", max_participants: "", xp_reward: 50 });
+        setNewEvent({ title: "", description: "", event_type: "meetup", start_date: "", max_participants: "" });
         setEventLocation(null);
         toast({ title: t("guilds.eventCreated") });
       },
+      onError: (e: any) => toast({ title: e.message, variant: "destructive" }),
     });
   }
 
@@ -419,7 +422,7 @@ const Guilds = () => {
                   <div className="mt-2 space-y-1">
                     <Progress value={xpProgress} className="h-1.5" />
                     <p className="text-xs text-muted-foreground">
-                      {t("guilds.xpToNextLevel", { current: ((guild?.xp ?? 0) % xpPerLevel).toLocaleString(), total: xpPerLevel.toLocaleString(), next: (guild?.level ?? 1) + 1 })}
+                      {t("guilds.xpToNextLevel", { current: xpIntoLevel.toLocaleString(), total: xpPerLevel.toLocaleString(), next: guildLevel + 1 })}
                     </p>
                   </div>
                 </div>
@@ -736,18 +739,12 @@ const Guilds = () => {
                           <label className="text-sm font-medium">{t("guilds.eventTitleLabel")}</label>
                           <Input value={newEvent.title} onChange={(e) => setNewEvent((p) => ({ ...p, title: e.target.value }))} placeholder={t("guilds.eventTitlePlaceholder")} />
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div className="space-y-1.5">
-                            <label className="text-sm font-medium">{t("guilds.eventTypeLabel")}</label>
-                            <Select value={newEvent.event_type} onValueChange={(v) => setNewEvent((p) => ({ ...p, event_type: v }))}>
-                              <SelectTrigger><SelectValue /></SelectTrigger>
-                              <SelectContent>{eventTypes.map((t_obj) => <SelectItem key={t_obj.value} value={t_obj.value}>{t_obj.label}</SelectItem>)}</SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-1.5">
-                            <label className="text-sm font-medium">{t("guilds.xpRewardLabel")}</label>
-                            <Input type="number" min={0} value={newEvent.xp_reward} onChange={(e) => setNewEvent((p) => ({ ...p, xp_reward: parseInt(e.target.value) || 0 }))} />
-                          </div>
+                        <div className="space-y-1.5">
+                          <label className="text-sm font-medium">{t("guilds.eventTypeLabel")}</label>
+                          <Select value={newEvent.event_type} onValueChange={(v) => setNewEvent((p) => ({ ...p, event_type: v }))}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>{eventTypes.map((t_obj) => <SelectItem key={t_obj.value} value={t_obj.value}>{t_obj.label}</SelectItem>)}</SelectContent>
+                          </Select>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="space-y-1.5">
@@ -796,7 +793,7 @@ const Guilds = () => {
                 </Card>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {filteredEvents.map((ev) => <GuildEventCard key={ev.id as string} event={ev} />)}
+                  {filteredEvents.map((ev) => <GuildEventCard key={ev.id as string} event={ev as any} isLeader={isLeader} />)}
                 </div>
               )}
             </TabsContent>

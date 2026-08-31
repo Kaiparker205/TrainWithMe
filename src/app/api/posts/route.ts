@@ -48,6 +48,9 @@ export async function GET(req: Request) {
     }
     // else: no filter → global feed
 
+    // Rejected posts are hidden from every feed (moderated at /admin/moderation)
+    where.moderationStatus = { not: "rejected" };
+
     const posts = await prisma.communityPost.findMany({
       where,
       include: {
@@ -66,6 +69,7 @@ export async function GET(req: Request) {
       content: post.content,
       created_at: post.createdAt.toISOString(),
       zone_id: post.zoneId,
+      guild_id: post.guildId,
       likes_count: post._count.likes,
       comments_count: post._count.comments,
       user_has_liked: Array.isArray(post.likes) && post.likes.length > 0,

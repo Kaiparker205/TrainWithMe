@@ -1,11 +1,12 @@
 "use client";
 
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHasRole } from "@/hooks/useAdminRoles";
+import { usePageAccess } from "@/hooks/usePageAccess";
 import { cn } from "@/lib/utils";
 import {
   Shield,
@@ -27,6 +28,8 @@ import {
   Menu,
   X,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   CreditCard,
   TrendingUp,
   RefreshCw,
@@ -64,14 +67,33 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { signOut } = useAuth();
   const { data: isSuperAdmin, isLoading } = useHasRole("SUPER_ADMIN");
+  const { canAccess, isLoading: accessLoading } = usePageAccess();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Desktop sidebar visibility, persisted across sessions
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  useEffect(() => {
+    setSidebarHidden(localStorage.getItem("admin-sidebar-hidden") === "true");
+  }, []);
+  const toggleSidebarHidden = () => {
+    setSidebarHidden((prev) => {
+      localStorage.setItem("admin-sidebar-hidden", String(!prev));
+      return !prev;
+    });
+  };
+
+  // Non-super-admins only see the admin pages their role was granted
+  // in the access matrix (/admin/roles)
+  const canSee = (href: string) => isSuperAdmin || canAccess(href);
+  const visibleNavItems = navItems.filter((item) => canSee(item.href));
+  const visibleSubPages = subPages.filter((item) => canSee(item.href));
 
   const handleSignOut = async () => {
     await signOut();
     router.push("/");
   };
 
-  if (isLoading) {
+  if (isLoading || accessLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
@@ -79,7 +101,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!isSuperAdmin) {
+  if (!isSuperAdmin && !canAccess(pathname)) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-center gap-4">
         <Shield className="w-16 h-16 text-muted-foreground" />
@@ -109,10 +131,22 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         />
       )}
 
+      {/* Floating "show sidebar" button (desktop, when hidden) */}
+      {sidebarHidden && (
+        <button
+          onClick={toggleSidebarHidden}
+          title="Show sidebar"
+          className="hidden lg:flex fixed top-4 left-4 z-50 items-center justify-center w-9 h-9 rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+        >
+          <PanelLeftOpen className="w-5 h-5" />
+        </button>
+      )}
+
       {/* Sidebar */}
       <aside
         className={cn(
           "fixed lg:static inset-y-0 left-0 z-50 w-64 bg-card border-r border-border flex flex-col transform transition-transform duration-200",
+          sidebarHidden && "lg:hidden",
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
@@ -128,6 +162,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
           <button
+            className="hidden lg:block text-muted-foreground hover:text-foreground transition-colors"
+            onClick={toggleSidebarHidden}
+            title="Hide sidebar"
+          >
+            <PanelLeftClose className="w-5 h-5" />
+          </button>
+          <button
             className="lg:hidden text-muted-foreground"
             onClick={() => setSidebarOpen(false)}
           >
@@ -137,7 +178,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
         {/* Nav */}
         <nav className="flex-1 p-3 overflow-y-auto space-y-0.5">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const isActive = item.exact
               ? pathname === item.href
               : pathname.startsWith(item.href);
@@ -160,11 +201,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           })}
 
           {/* Divider + sub-pages */}
+          {visibleSubPages.length > 0 && (
           <div className="pt-3 mt-3 border-t border-border space-y-0.5">
             <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Tools
             </p>
-            {subPages.map((item) => {
+            {visibleSubPages.map((item) => {
               const isActive = pathname === item.href;
               return (
                 <Link
@@ -184,6 +226,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               );
             })}
           </div>
+          )}
         </nav>
 
         {/* Footer */}

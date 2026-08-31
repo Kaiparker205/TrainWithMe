@@ -55,7 +55,8 @@ async function getUserContext(userId: string) {
     if (workouts.length > 0) {
       context += "[Recent Workouts]:\n" + workouts.map(w => {
         const exs = w.exercises.map(e => e.name).join(", ");
-        return `- ${new Date(w.loggedAt).toLocaleDateString()}: ${w.title} (${exs})`;
+        const note = w.notes ? ` — note: "${w.notes}"` : "";
+        return `- ${new Date(w.loggedAt).toLocaleDateString()}: ${w.title} (${exs})${note}`;
       }).join("\n") + "\n";
     }
 
@@ -76,14 +77,14 @@ async function getUserContext(userId: string) {
 
 export const MODELS = {
   groq: [
-    { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B", badge: "Best" },
-    { id: "llama-3.1-8b-instant",    label: "Llama 3.1 8B",  badge: "Fast" },
-    { id: "mixtral-8x7b-32768",      label: "Mixtral 8x7B",  badge: "" },
+    { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B", badge: "Best" },
+    { id: "openai/gpt-oss-20b",  label: "GPT-OSS 20B",  badge: "Fast" },
+    { id: "qwen/qwen3.8-27b",    label: "Qwen3.8 27B",  badge: "" },
   ],
   gemini: [
-    { id: "gemini-2.0-flash",  label: "Gemini 2.0 Flash", badge: "Fast" },
-    { id: "gemini-1.5-pro",    label: "Gemini 1.5 Pro",   badge: "Best" },
-    { id: "gemini-1.5-flash",  label: "Gemini 1.5 Flash", badge: "" },
+    { id: "gemini-3.5-flash",      label: "Gemini 3.5 Flash",      badge: "Best" },
+    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite", badge: "Fast" },
+    { id: "gemini-2.5-flash",      label: "Gemini 2.5 Flash",      badge: "" },
   ],
   ollama: [
     { id: "llama3.2:1b", label: "Llama 3.2 1B", badge: "Local" },
@@ -372,12 +373,13 @@ async function executeTool(name: string, args: Record<string, unknown>, userId: 
       take: 5,
       include: { exercises: true }
     });
-    return { 
+    return {
       count: logs.length,
       logs: logs.map(l => ({
         date: l.loggedAt,
         title: l.title,
-        exercises: l.exercises.map(e => `${e.name} (${e.sets}x${e.reps || "rep"})`).join(", ")
+        exercises: l.exercises.map(e => `${e.name} (${e.sets}x${e.reps || "rep"})`).join(", "),
+        notes: l.notes || undefined,
       }))
     };
   }
@@ -635,7 +637,7 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const messages: { role: "user" | "assistant"; content: string }[] = body.messages ?? [];
-    const model: string = body.model ?? "llama-3.3-70b-versatile";
+    const model: string = body.model ?? "openai/gpt-oss-120b";
 
     if (!messages.length) return NextResponse.json({ error: "No messages" }, { status: 400 });
 

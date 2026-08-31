@@ -1,31 +1,31 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/auth";
 import { AppRole } from "@prisma/client";
+import { requirePageRole } from "@/lib/requirePageRole";
 
 export async function POST(req: Request) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-
-    // Check if user is SUPER_ADMIN
-    const userRole = await prisma.userRole.findFirst({
-      where: {
-        userId: session.user.id,
-        role: "SUPER_ADMIN",
-      },
-    });
-
-    if (!userRole) {
-      return new NextResponse("Forbidden", { status: 403 });
-    }
+    const guard = await requirePageRole("/admin/roles");
+    if (guard.error) return guard.error;
+    const session = guard.session;
 
     const { userId, role, action } = await req.json();
 
     if (!userId || !role || !action) {
       return new NextResponse("Missing required fields", { status: 400 });
+    }
+
+    // Only an actual SUPER_ADMIN may grant or revoke the SUPER_ADMIN role —
+    // a delegated admin must not be able to escalate to full control
+    if (role === "SUPER_ADMIN") {
+      const actorIsSuperAdmin = await prisma.userRole.findFirst({
+        where: { userId: session.user.id, role: "SUPER_ADMIN" },
+      });
+      if (!actorIsSuperAdmin) {
+        return new NextResponse("Only super admins can manage the SUPER_ADMIN role", {
+          status: 403,
+        });
+      }
     }
 
     if (action === "assign") {

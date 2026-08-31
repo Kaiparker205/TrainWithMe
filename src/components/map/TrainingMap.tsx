@@ -64,6 +64,7 @@ interface TrainingMapProps {
   events?: GuildEvent[];
   userLocation?: { lat: number; lng: number } | null;
   onLocationClick?: (location: TrainingLocation) => void;
+  onZoneClick?: (zone: SportZone) => void;
 }
 
 function MapRecenter({ center }: { center: [number, number] }) {
@@ -79,6 +80,7 @@ const TrainingMap = ({
   events = [],
   userLocation,
   onLocationClick,
+  onZoneClick,
 }: TrainingMapProps) => {
   const { t } = useTranslation();
   const [mounted, setMounted] = useState(false);
@@ -101,7 +103,7 @@ const TrainingMap = ({
 
   const defaultCenter: [number, number] = userLocation
     ? [userLocation.lat, userLocation.lng]
-    : [40.7128, -74.006];
+    : [34.05, -6.45]; // fallback: Maamora forest, Morocco
 
   // Use a stable key for the MapContainer to prevent "Map container is being reused" errors
   // during fast refresh or layout shifts.
@@ -191,7 +193,12 @@ const TrainingMap = ({
       {zones
         .filter((z) => z.latitude != null && z.longitude != null)
         .map((zone) => (
-          <Marker key={zone.id} position={[zone.latitude!, zone.longitude!]} icon={zoneIcon}>
+          <Marker 
+            key={zone.id} 
+            position={[zone.latitude!, zone.longitude!]} 
+            icon={zoneIcon}
+            eventHandlers={{ click: () => onZoneClick?.(zone) }}
+          >
             <Popup>
               <div className="p-1">
                 <div className="flex items-center gap-2 mb-1">

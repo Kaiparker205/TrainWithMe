@@ -51,6 +51,6 @@ export async function GET(
     });
   } catch (error) {
     console.error("Translation API error:", error);
-    return new NextResponse("Internal Error", { status: 500 });
+    return NextResponse.json({ error: "Internal Error", message: error instanceof Error ? error.message : "Unknown error" }, { status: 500 });
   }
 }

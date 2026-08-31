@@ -73,22 +73,3 @@ export const useJoinChallenge = () => {
     },
   });
 };
-
-export const useUpdateChallengeProgress = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (params: { challengeId: string; guildId: string; progressIncrement: number }) => {
-      const response = await fetch("/api/challenges/progress", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(params),
-      });
-      if (!response.ok) throw new Error("Failed to update progress");
-      return response.json();
-    },
-    onSuccess: (_, { challengeId }) => {
-      queryClient.invalidateQueries({ queryKey: ["challenge-leaderboard", challengeId] });
-    },
-  });
-};

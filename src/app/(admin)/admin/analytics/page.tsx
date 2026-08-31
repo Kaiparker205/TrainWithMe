@@ -39,7 +39,14 @@ import { BarChart3, LineChart as LineChartIcon, PieChart as PieChartIcon, Trendi
 
 // ─── Dataset & chart-type config ──────────────────────────────────────────────
 
-type DatasetKey = "userGrowth" | "activityTrends" | "zoneStats" | "topUsers";
+type DatasetKey =
+  | "userGrowth"
+  | "activityTrends"
+  | "xpPerDay"
+  | "zoneStats"
+  | "topUsers"
+  | "roleDistribution"
+  | "guildStats";
 type ChartTypeKey = "bar" | "line" | "area" | "pie";
 
 const DATASET_CONFIG = {
@@ -78,6 +85,32 @@ const DATASET_CONFIG = {
       { key: "level", label: "Level", color: "#06b6d4" },
     ],
   },
+  xpPerDay: {
+    label: "XP Earned",
+    xKey: "date",
+    isTimeline: true,
+    series: [
+      { key: "xp", label: "XP", color: "#eab308" },
+    ],
+  },
+  roleDistribution: {
+    label: "Role Distribution",
+    xKey: "role",
+    isTimeline: false,
+    series: [
+      { key: "count", label: "Users", color: "#a855f7" },
+    ],
+  },
+  guildStats: {
+    label: "Top Guilds",
+    xKey: "guild",
+    isTimeline: false,
+    series: [
+      { key: "members", label: "Members", color: "#22c55e" },
+      { key: "xp", label: "XP", color: "#eab308" },
+      { key: "level", label: "Level", color: "#06b6d4" },
+    ],
+  },
 } satisfies Record<DatasetKey, {
   label: string;
   xKey: string;
@@ -108,10 +141,13 @@ interface SavedChart {
 
 function getDataForDataset(analytics: AnalyticsData, dataset: DatasetKey): Record<string, unknown>[] {
   switch (dataset) {
-    case "userGrowth":      return analytics.userGrowth;
-    case "activityTrends":  return analytics.activityTrends;
-    case "zoneStats":       return analytics.zoneStats;
-    case "topUsers":        return analytics.topUsers;
+    case "userGrowth":       return analytics.userGrowth;
+    case "activityTrends":   return analytics.activityTrends;
+    case "xpPerDay":         return analytics.xpPerDay;
+    case "zoneStats":        return analytics.zoneStats;
+    case "topUsers":         return analytics.topUsers;
+    case "roleDistribution": return analytics.roleDistribution;
+    case "guildStats":       return analytics.guildStats;
   }
 }
 
@@ -158,9 +194,10 @@ function ChartPreview({ data, xKey, series, chartType, enabledSeries }: ChartRen
             cx="50%"
             cy="50%"
             outerRadius={110}
-            label={({ name }: { name: string }) =>
-              typeof name === "string" && name.length > 12 ? name.slice(0, 12) + "…" : name
-            }
+            label={({ name }: { name?: string | number }) => {
+              const text = String(name ?? "");
+              return text.length > 12 ? text.slice(0, 12) + "…" : text;
+            }}
           >
             {data.map((_, i) => (
               <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />

@@ -8,6 +8,10 @@ const ALLOWED_PREFIXES = [
   "image/jpeg", "image/png", "image/webp", "image/gif",
   "audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/wav",
   "video/mp4", "video/webm", "video/quicktime",
+  "application/pdf", "application/zip",
+  "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/plain", "text/csv",
 ];
 const MAX_SIZE = 50 * 1024 * 1024; // 50 MB
 

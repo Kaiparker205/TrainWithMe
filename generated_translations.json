@@ -1,0 +1,764 @@
+[
+  {
+    "key": "achievements.title",
+    "descEng": "Achievements",
+    "descFr": "Succès",
+    "descAr": "الإنجازات"
+  },
+  {
+    "key": "achievements.subtitle",
+    "descEng": "Track your milestones",
+    "descFr": "Suivez vos jalons",
+    "descAr": "تتبع إنجازاتك"
+  },
+  {
+    "key": "challenges.needGuild",
+    "descEng": "Membership in a guild is required",
+    "descFr": "Adhésion à une guilde requise",
+    "descAr": "مطلوب الانضمام إلى نقابة"
+  },
+  {
+    "key": "challenges.joinedSuccess",
+    "descEng": "Joined successfully!",
+    "descFr": "Rejoint avec succès !",
+    "descAr": "تم الانضمام بنجاح!"
+  },
+  {
+    "key": "challenges.joinFailed",
+    "descEng": "Failed to join",
+    "descFr": "Échec de l'adhésion",
+    "descAr": "فشل الانضمام"
+  },
+  {
+    "key": "challenges.title",
+    "descEng": "Challenges",
+    "descFr": "Défis",
+    "descAr": "التحديات"
+  },
+  {
+    "key": "challenges.subtitle",
+    "descEng": "Compete and win",
+    "descFr": "Participez et gagnez",
+    "descAr": "تنافس وفُز"
+  },
+  {
+    "key": "challenges.activeChallenges",
+    "descEng": "Active Challenges",
+    "descFr": "Défis Actifs",
+    "descAr": "التحديات النشطة"
+  },
+  {
+    "key": "challenges.totalXpAvailable",
+    "descEng": "Total XP Available",
+    "descFr": "Total XP disponible",
+    "descAr": "إجمالي نقاط الخبرة المتاحة"
+  },
+  {
+    "key": "challenges.yourGuild",
+    "descEng": "Your Guild",
+    "descFr": "Votre Guilde",
+    "descAr": "نقابتك"
+  },
+  {
+    "key": "challenges.activeTab",
+    "descEng": "Active",
+    "descFr": "Actif",
+    "descAr": "نشط"
+  },
+  {
+    "key": "challenges.upcomingTab",
+    "descEng": "Upcoming",
+    "descFr": "À venir",
+    "descAr": "قادم"
+  },
+  {
+    "key": "challenges.noActive",
+    "descEng": "No active challenges",
+    "descFr": "Aucun défi actif",
+    "descAr": "لا توجد تحديات نشطة"
+  },
+  {
+    "key": "challenges.upcomingDesc",
+    "descEng": "Stay tuned for new challenges",
+    "descFr": "Restez à l'écoute",
+    "descAr": "ترقبوا التحديات الجديدة"
+  },
+  {
+    "key": "coachDash.reviewSubmitted",
+    "descEng": "Review submitted",
+    "descFr": "Avis soumis",
+    "descAr": "تم تقديم المراجعة"
+  },
+  {
+    "key": "common.error",
+    "descEng": "An error occurred",
+    "descFr": "Une erreur est survenue",
+    "descAr": "حدث خطأ"
+  },
+  {
+    "key": "coachDash.notFound",
+    "descEng": "Coach not found",
+    "descFr": "Coach non trouvé",
+    "descAr": "المدرب غير موجود"
+  },
+  {
+    "key": "coachDash.noBio",
+    "descEng": "No bio available",
+    "descFr": "Aucune bio",
+    "descAr": "لا توجد سيرة ذاتية"
+  },
+  {
+    "key": "coaches.reviews",
+    "descEng": "Reviews",
+    "descFr": "Avis",
+    "descAr": "المراجعات"
+  },
+  {
+    "key": "coachDash.plansTab",
+    "descEng": "Plans",
+    "descFr": "Plans",
+    "descAr": "الخطط"
+  },
+  {
+    "key": "coachDash.portfolioTab",
+    "descEng": "Portfolio",
+    "descFr": "Portfolio",
+    "descAr": "المعرض"
+  },
+  {
+    "key": "coachDash.availabilityTab",
+    "descEng": "Availability",
+    "descFr": "Disponibilité",
+    "descAr": "التوفر"
+  },
+  {
+    "key": "coachDash.reviewsTab",
+    "descEng": "Reviews",
+    "descFr": "Avis",
+    "descAr": "المراجعات"
+  },
+  {
+    "key": "coachDash.free",
+    "descEng": "Free",
+    "descFr": "Gratuit",
+    "descAr": "مجاني"
+  },
+  {
+    "key": "coachDash.noPlans",
+    "descEng": "No plans currently",
+    "descFr": "Aucun plan actuel",
+    "descAr": "لا توجد خطط حالياً"
+  },
+  {
+    "key": "coachDash.noPortfolio",
+    "descEng": "Portfolio is empty",
+    "descFr": "Portfolio vide",
+    "descAr": "المعرض فارغ"
+  },
+  {
+    "key": "coachDash.upcomingAvailability",
+    "descEng": "Upcoming Availability",
+    "descFr": "Disponibilité à venir",
+    "descAr": "التوفر القادم"
+  },
+  {
+    "key": "coachDash.noSessions",
+    "descEng": "No open sessions",
+    "descFr": "Aucune séance",
+    "descAr": "لا توجد جلسات مفتوحة"
+  },
+  {
+    "key": "coachDash.reviewPlaceholder",
+    "descEng": "Write your review...",
+    "descFr": "Votre avis...",
+    "descAr": "اكتب مراجعتك..."
+  },
+  {
+    "key": "coachDash.submitReview",
+    "descEng": "Submit Review",
+    "descFr": "Soumettre",
+    "descAr": "تقديم المراجعة"
+  },
+  {
+    "key": "coachDash.noReviews",
+    "descEng": "No reviews yet",
+    "descFr": "Aucun avis",
+    "descAr": "لا توجد مراجعات بعد"
+  },
+  {
+    "key": "coaches.title",
+    "descEng": "Expert Coaches",
+    "descFr": "Coachs Experts",
+    "descAr": "مدربون خبراء"
+  },
+  {
+    "key": "coaches.subtitle",
+    "descEng": "Learn from the best",
+    "descFr": "Apprenez des meilleurs",
+    "descAr": "تعلم من الأفضل"
+  },
+  {
+    "key": "coaches.book",
+    "descEng": "Book Session",
+    "descFr": "Réserver",
+    "descAr": "حجز جلسة"
+  },
+  {
+    "key": "coaches.noCoaches",
+    "descEng": "No coaches found",
+    "descFr": "Aucun coach",
+    "descAr": "لم يتم العثور على مدربين"
+  },
+  {
+    "key": "vip.title",
+    "descEng": "VIP Store",
+    "descFr": "Boutique VIP",
+    "descAr": "متجر VIP"
+  },
+  {
+    "key": "vip.subtitle",
+    "descEng": "Exclusive rewards",
+    "descFr": "Récompenses exclusives",
+    "descAr": "مكافآت حصرية"
+  },
+  {
+    "key": "vip.membership",
+    "descEng": "VIP Membership",
+    "descFr": "Membre VIP",
+    "descAr": "عضوية VIP"
+  },
+  {
+    "key": "vip.active",
+    "descEng": "Active",
+    "descFr": "Actif",
+    "descAr": "نشط"
+  },
+  {
+    "key": "vip.alreadyVip",
+    "descEng": "You are already a VIP",
+    "descFr": "Vous êtes déjà VIP",
+    "descAr": "أنت بالفعل عضو VIP"
+  },
+  {
+    "key": "vip.verifiedBadge",
+    "descEng": "Verified Badge",
+    "descFr": "Badge Vérifié",
+    "descAr": "شارة التحقق"
+  },
+  {
+    "key": "vip.oneTime",
+    "descEng": "One-time purchase",
+    "descFr": "Achat unique",
+    "descAr": "شراء لمرة واحدة"
+  },
+  {
+    "key": "vip.alreadyVerified",
+    "descEng": "Already Verified",
+    "descFr": "Déjà Vérifié",
+    "descAr": "تم التحقق بالفعل"
+  },
+  {
+    "key": "vip.getVerified",
+    "descEng": "Get Verified",
+    "descFr": "Se faire vérifier",
+    "descAr": "احصل على شارة التحقق"
+  },
+  {
+    "key": "tour.nextBtn",
+    "descEng": "Next",
+    "descFr": "Suivant",
+    "descAr": "التالي"
+  },
+  {
+    "key": "tour.prevBtn",
+    "descEng": "Previous",
+    "descFr": "Précédent",
+    "descAr": "السابق"
+  },
+  {
+    "key": "tour.doneBtn",
+    "descEng": "Done",
+    "descFr": "Terminé",
+    "descAr": "تم"
+  },
+  {
+    "key": "tour.welcomeTitle",
+    "descEng": "Welcome!",
+    "descFr": "Bienvenue !",
+    "descAr": "مرحباً!"
+  },
+  {
+    "key": "tour.welcomeDesc",
+    "descEng": "Let's show you around",
+    "descFr": "On vous fait visiter",
+    "descAr": "دعنا نأخذك في جولة"
+  },
+  {
+    "key": "tour.servicesTitle",
+    "descEng": "Our Services",
+    "descFr": "Nos Services",
+    "descAr": "خدماتنا"
+  },
+  {
+    "key": "tour.servicesDesc",
+    "descEng": "Browse available training",
+    "descFr": "Voir les entraînements",
+    "descAr": "تصفح التدريبات المتاحة"
+  },
+  {
+    "key": "tour.videosTitle",
+    "descEng": "Video Library",
+    "descFr": "Vidéothèque",
+    "descAr": "مكتبة الفيديو"
+  },
+  {
+    "key": "tour.videosDesc",
+    "descEng": "Watch and learn",
+    "descFr": "Regardez et apprenez",
+    "descAr": "شاهد وتعلم"
+  },
+  {
+    "key": "tour.testimonialsTitle",
+    "descEng": "Testimonials",
+    "descFr": "Témoignages",
+    "descAr": "الشهادات"
+  },
+  {
+    "key": "tour.testimonialsDesc",
+    "descEng": "Hear from our community",
+    "descFr": "L'avis de la communauté",
+    "descAr": "اسمع من مجتمعنا"
+  },
+  {
+    "key": "tour.pricingTitle",
+    "descEng": "Pricing Plans",
+    "descFr": "Tarifs",
+    "descAr": "خطط الأسعار"
+  },
+  {
+    "key": "tour.pricingDesc",
+    "descEng": "Choose your plan",
+    "descFr": "Choisissez votre plan",
+    "descAr": "اختر خطتك"
+  },
+  {
+    "key": "nav.zonesTitle",
+    "descEng": "Zones",
+    "descFr": "Zones",
+    "descAr": "المناطق"
+  },
+  {
+    "key": "nav.communityTitle",
+    "descEng": "Community",
+    "descFr": "Communauté",
+    "descAr": "المجتمع"
+  },
+  {
+    "key": "nav.personalTitle",
+    "descEng": "Personal",
+    "descFr": "Personnel",
+    "descAr": "شخصي"
+  },
+  {
+    "key": "nav.vipStore",
+    "descEng": "VIP Store",
+    "descFr": "Boutique VIP",
+    "descAr": "متجر VIP"
+  },
+  {
+    "key": "achievements.progressLabel",
+    "descEng": "Progress",
+    "descFr": "Progression",
+    "descAr": "التقدم"
+  },
+  {
+    "key": "achievements.unlockedTitle",
+    "descEng": "Unlocked Achievements",
+    "descFr": "Succès Débloqués",
+    "descAr": "الإنجازات المفتوحة"
+  },
+  {
+    "key": "achievements.earned",
+    "descEng": "Earned",
+    "descFr": "Gagné",
+    "descAr": "تم الحصول عليها"
+  },
+  {
+    "key": "achievements.xpEarned",
+    "descEng": "XP Earned",
+    "descFr": "XP Gagné",
+    "descAr": "تم كسب نقاط الخبرة"
+  },
+  {
+    "key": "achievements.rankMaster",
+    "descEng": "Rank: Master",
+    "descFr": "Rang : Maître",
+    "descAr": "الرتبة: خبير"
+  },
+  {
+    "key": "achievements.rankChampion",
+    "descEng": "Rank: Champion",
+    "descFr": "Rang : Champion",
+    "descAr": "الرتبة: بطل"
+  },
+  {
+    "key": "achievements.rankRisingStar",
+    "descEng": "Rank: Rising Star",
+    "descFr": "Rang : Espoir",
+    "descAr": "الرتبة: نجم صاعد"
+  },
+  {
+    "key": "achievements.rankBeginner",
+    "descEng": "Rank: Beginner",
+    "descFr": "Rang : Débutant",
+    "descAr": "الرتبة: مبتدئ"
+  },
+  {
+    "key": "achievements.rank",
+    "descEng": "Rank",
+    "descFr": "Rang",
+    "descAr": "الرتبة"
+  },
+  {
+    "key": "achievements.all",
+    "descEng": "All Achievements",
+    "descFr": "Tous les succès",
+    "descAr": "جميع الإنجازات"
+  },
+  {
+    "key": "gamification.lvl",
+    "descEng": "Level",
+    "descFr": "Niveau",
+    "descAr": "المستوى"
+  },
+  {
+    "key": "dashboard.workoutStreak",
+    "descEng": "Workout Streak",
+    "descFr": "Série d'entraînement",
+    "descAr": "سلسلة التمارين"
+  },
+  {
+    "key": "dashboard.streakActive",
+    "descEng": "Active Streak!",
+    "descFr": "Série active !",
+    "descAr": "سلسلة نشطة!"
+  },
+  {
+    "key": "dashboard.streakPending",
+    "descEng": "Stay consistent",
+    "descFr": "Soyez régulier",
+    "descAr": "حافظ على انتظامك"
+  },
+  {
+    "key": "dashboard.streakBroken",
+    "descEng": "Start again!",
+    "descFr": "Recommencez !",
+    "descAr": "ابدأ مجدداً!"
+  },
+  {
+    "key": "dashboard.xpMultiplier",
+    "descEng": "XP Multiplier",
+    "descFr": "Multiplicateur XP",
+    "descAr": "مضاعف نقاط الخبرة"
+  },
+  {
+    "key": "dashboard.personalBest",
+    "descEng": "Personal Best",
+    "descFr": "Record Personnel",
+    "descAr": "أفضل رقم شخصي"
+  },
+  {
+    "key": "dashboard.streakMilestones",
+    "descEng": "Streak Milestones",
+    "descFr": "Jalons de série",
+    "descAr": "معالم السلسلة"
+  },
+  {
+    "key": "pricing.freePlan",
+    "descEng": "Free",
+    "descFr": "Gratuit",
+    "descAr": "مجاني"
+  },
+  {
+    "key": "pricing.forever",
+    "descEng": "Forever",
+    "descFr": "Pour toujours",
+    "descAr": "للأبد"
+  },
+  {
+    "key": "pricing.features.community",
+    "descEng": "Community access",
+    "descFr": "Accès communauté",
+    "descAr": "الوصول للمجتمع"
+  },
+  {
+    "key": "pricing.features.basicZones",
+    "descEng": "Basic Zones",
+    "descFr": "Zones de base",
+    "descAr": "المناطق الأساسية"
+  },
+  {
+    "key": "pricing.features.weeklyChallenges",
+    "descEng": "Weekly Challenges",
+    "descFr": "Défis hebdomadaires",
+    "descAr": "تحديات أسبوعية"
+  },
+  {
+    "key": "pricing.features.progressTracking",
+    "descEng": "Progress Tracking",
+    "descFr": "Suivi des progrès",
+    "descAr": "تتبع التقدم"
+  },
+  {
+    "key": "pricing.features.aiCoachLimited",
+    "descEng": "Limited AI Coach",
+    "descFr": "IA Coach (limité)",
+    "descAr": "مدرب ذكاء اصطناعي محدود"
+  },
+  {
+    "key": "pricing.getStarted",
+    "descEng": "Get Started",
+    "descFr": "Commencer",
+    "descAr": "ابدأ الآن"
+  },
+  {
+    "key": "pricing.proPlan",
+    "descEng": "Pro Plan",
+    "descFr": "Plan Pro",
+    "descAr": "خطة برو"
+  },
+  {
+    "key": "pricing.perMonth",
+    "descEng": "per month",
+    "descFr": "par mois",
+    "descAr": "شهرياً"
+  },
+  {
+    "key": "pricing.features.everythingFree",
+    "descEng": "Everything in Free",
+    "descFr": "Tout contenu gratuit",
+    "descAr": "كل ما في الخطة المجانية"
+  },
+  {
+    "key": "pricing.features.allPlans",
+    "descEng": "All training plans",
+    "descFr": "Tous les plans",
+    "descAr": "جميع خطط التدريب"
+  },
+  {
+    "key": "pricing.features.aiCoaching",
+    "descEng": "Pro AI Coaching",
+    "descFr": "Coaching IA Pro",
+    "descAr": "تدريب ذكاء اصطناعي برو"
+  },
+  {
+    "key": "pricing.features.priorityMatching",
+    "descEng": "Priority Matching",
+    "descFr": "Matching Prioritaire",
+    "descAr": "مطابقة ذو أولوية"
+  },
+  {
+    "key": "pricing.features.exclusiveChallenges",
+    "descEng": "Exclusive Challenges",
+    "descFr": "Défis Exclusifs",
+    "descAr": "تحديات حصرية"
+  },
+  {
+    "key": "pricing.features.advancedAnalytics",
+    "descEng": "Advanced Analytics",
+    "descFr": "Analytiques Avancées",
+    "descAr": "تحليلات متقدمة"
+  },
+  {
+    "key": "pricing.goPro",
+    "descEng": "Go PRO",
+    "descFr": "Passer PRO",
+    "descAr": "اشترك في برو"
+  },
+  {
+    "key": "pricing.vipPlan",
+    "descEng": "VIP Membership",
+    "descFr": "Membre VIP",
+    "descAr": "عضوية VIP"
+  },
+  {
+    "key": "pricing.features.vipBadge",
+    "descEng": "Verified VIP Badge",
+    "descFr": "Badge VIP Vérifié",
+    "descAr": "شارة VIP موثقة"
+  },
+  {
+    "key": "pricing.features.noAds",
+    "descEng": "Ad-Free Experience",
+    "descFr": "Sans Publicité",
+    "descAr": "تجربة بدون إعلانات"
+  },
+  {
+    "key": "pricing.features.priorityMessaging",
+    "descEng": "Priority Messaging",
+    "descFr": "Support Prioritaire",
+    "descAr": "رسائل ذات أولوية"
+  },
+  {
+    "key": "pricing.features.exclusiveVipContent",
+    "descEng": "Exclusive VIP Content",
+    "descFr": "Contenu VIP Exclusif",
+    "descAr": "محتوى VIP حصري"
+  },
+  {
+    "key": "pricing.features.earlyAccess",
+    "descEng": "Early Access",
+    "descFr": "Accès Anticipé",
+    "descAr": "وصول مبكر"
+  },
+  {
+    "key": "pricing.joinVip",
+    "descEng": "Join VIP",
+    "descFr": "Rejoindre VIP",
+    "descAr": "انضم إلى VIP"
+  },
+  {
+    "key": "pricing.title",
+    "descEng": "Flexible Plans",
+    "descFr": "Plans Flexibles",
+    "descAr": "خطط مرنة"
+  },
+  {
+    "key": "pricing.subtitle",
+    "descEng": "Choose the right path",
+    "descFr": "Choisissez votre voie",
+    "descAr": "اختر المسار الصحيح"
+  },
+  {
+    "key": "pricing.monthly",
+    "descEng": "Monthly",
+    "descFr": "Mensuel",
+    "descAr": "شهري"
+  },
+  {
+    "key": "pricing.yearly",
+    "descEng": "Yearly",
+    "descFr": "Annuel",
+    "descAr": "سنوي"
+  },
+  {
+    "key": "pricing.perYear",
+    "descEng": "per year",
+    "descFr": "par an",
+    "descAr": "سنوياً"
+  },
+  {
+    "key": "pricing.mostPopular",
+    "descEng": "Most Popular",
+    "descFr": "Le plus populaire",
+    "descAr": "الأكثر شهرة"
+  },
+  {
+    "key": "videos.boxingTitle",
+    "descEng": "Boxing Mastery",
+    "descFr": "Maîtrise de la Boxe",
+    "descAr": "إتقان الملاكمة"
+  },
+  {
+    "key": "videos.boxingDesc",
+    "descEng": "Professional techniques",
+    "descFr": "Techniques pros",
+    "descAr": "تقنيات احترافية"
+  },
+  {
+    "key": "videos.gymTitle",
+    "descEng": "Gym Fundamentals",
+    "descFr": "Bases de la Musclation",
+    "descAr": "أساسيات الصالة الرياضية"
+  },
+  {
+    "key": "videos.gymDesc",
+    "descEng": "Form and execution",
+    "descFr": "Posture et exécution",
+    "descAr": "الوضعية والتنفيذ"
+  },
+  {
+    "key": "videos.runningTitle",
+    "descEng": "Running Pro",
+    "descFr": "Pro de la Course",
+    "descAr": "احتراف الجري"
+  },
+  {
+    "key": "videos.runningDesc",
+    "descEng": "Endurance and speed",
+    "descFr": "Endurance et vitesse",
+    "descAr": "التحمل والسرعة"
+  },
+  {
+    "key": "videos.swimmingTitle",
+    "descEng": "Swimming Expert",
+    "descFr": "Expert Natation",
+    "descAr": "خبير السباحة"
+  },
+  {
+    "key": "videos.swimmingDesc",
+    "descEng": "Perfect your strokes",
+    "descFr": "Perfectionnez vos nages",
+    "descAr": "أتقن ضربات السباحة"
+  },
+  {
+    "key": "videos.title",
+    "descEng": "Video Library",
+    "descFr": "Vidéothèque",
+    "descAr": "مكتبة الفيديو"
+  },
+  {
+    "key": "videos.subtitle",
+    "descEng": "Learn visually",
+    "descFr": "Apprendre en images",
+    "descAr": "تعلم بصرياً"
+  },
+  {
+    "key": "testimonials.sarahText",
+    "descEng": "Revolutionized my training!",
+    "descFr": "A révolutionné ma routine !",
+    "descAr": "لقد أحدثت ثورة في تدريباتي!"
+  },
+  {
+    "key": "testimonials.ahmedText",
+    "descEng": "Found amazing partners.",
+    "descFr": "Trouvé de super partenaires.",
+    "descAr": "وجدت شركاء رائعين."
+  },
+  {
+    "key": "testimonials.mariaText",
+    "descEng": "AI Coach is surreal.",
+    "descFr": "Le Coach IA est génial.",
+    "descAr": "مدرب الذكاء الاصطناعي مذهل."
+  },
+  {
+    "key": "testimonials.jamesText",
+    "descEng": "Best fitness community.",
+    "descFr": "Meilleure communauté.",
+    "descAr": "أفضل مجتمع للياقة البدنية."
+  },
+  {
+    "key": "testimonials.linaText",
+    "descEng": "Love the diversity.",
+    "descFr": "J'adore la diversité.",
+    "descAr": "أحب التنوع."
+  },
+  {
+    "key": "testimonials.omarText",
+    "descEng": "Consistent progress.",
+    "descFr": "Progrès réguliers.",
+    "descAr": "تقدم مستمر."
+  },
+  {
+    "key": "testimonials.title",
+    "descEng": "Success Stories",
+    "descFr": "Témoignages",
+    "descAr": "قصص النجاح"
+  },
+  {
+    "key": "testimonials.subtitle",
+    "descEng": "Hear from members",
+    "descFr": "Avis des membres",
+    "descAr": "اسمع من الأعضاء"
+  }
+]

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { addGuildXP } from "@/lib/challenges";
 
 export async function POST() {
   try {
@@ -77,6 +78,10 @@ export async function POST() {
           newAchievements.push(achievement);
           totalNewXP += achievement.xp_reward;
         }
+      }
+
+      if (totalNewXP > 0) {
+        await addGuildXP(tx, userId, totalNewXP);
       }
 
       // Update profile XP if any achievements earned

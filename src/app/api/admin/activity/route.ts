@@ -1,18 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/auth";
+import { requirePageRole } from "@/lib/requirePageRole";
 
 export async function GET() {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-
-    const userRole = await prisma.userRole.findFirst({
-      where: { userId: session.user.id, role: "SUPER_ADMIN" },
-    });
-    if (!userRole) return new NextResponse("Forbidden", { status: 403 });
+    const guard = await requirePageRole("/admin/activity");
+    if (guard.error) return guard.error;
 
     const [workoutLogs, posts, guildJoins, achievements] = await Promise.all([
       prisma.workoutLog.findMany({

@@ -19,7 +19,7 @@ import {
   Loader2, ArrowLeft, Send, Activity, Utensils, MessageSquare,
   TrendingUp, Calendar, Dumbbell, CheckCircle2, Settings,
   Plus, Trash2, ChevronLeft, Pencil, Download, Upload,
-  ImageIcon, Video, Mic, MicOff, X,
+  ImageIcon, Video, Mic, MicOff, X, Calculator,
 } from "lucide-react";
 import { AudioMessage, RecordingWave } from "@/components/chat/AudioMessage";
 import { useTranslation } from "react-i18next";
@@ -27,6 +27,7 @@ import { format } from "date-fns";
 import { AIClientAnalysis } from "@/components/coach/AIClientAnalysis";
 import { AICoachDraft } from "@/components/coach/AICoachDraft";
 import { Sparkles as SparklesIcon } from "lucide-react";
+import { NUTRITION_GOALS, calcNutritionTargets } from "@/lib/nutrition";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -54,6 +55,15 @@ const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
 const blankEx   = (): ExerciseRow => ({ name:"", sets:"", reps:"", rest:"", dayOfWeek:"" });
 const blankMeal = (): MealRow     => ({ name:"", mealTime:"", calories:"", protein:"", carbs:"", fats:"", ingredients:"" });
+
+const TRAINING_SPLITS = [
+  { value: "auto",          label: "Let AI decide",        prompt: "whichever split best fits this client" },
+  { value: "push_pull_legs", label: "Push / Pull / Legs",  prompt: "a Push/Pull/Legs (PPL) split" },
+  { value: "upper_lower",   label: "Upper / Lower",        prompt: "an Upper/Lower body split" },
+  { value: "full_body",     label: "Full Body",            prompt: "a Full Body routine trained multiple days a week" },
+  { value: "bro_split",     label: "Bro Split (1 muscle/day)", prompt: "a classic Bro Split (one major muscle group per day)" },
+  { value: "arnold_split",  label: "Arnold Split",         prompt: "an Arnold Split (chest/back, shoulders/arms, legs)" },
+];
 
 // ─── API ──────────────────────────────────────────────────────────────────────
 
@@ -361,6 +371,8 @@ export default function ClientDashboardPage() {
   const [dietTitle,     setDietTitle]     = useState("");
   const [dietDesc,      setDietDesc]      = useState("");
   const [dietGoal,      setDietGoal]      = useState("");
+  const [dietWeight,    setDietWeight]    = useState("");
+  const [dietHeight,    setDietHeight]    = useState("");
   const [dietCals,      setDietCals]      = useState("");
   const [dietProtein,   setDietProtein]   = useState("");
   const [dietCarbs,     setDietCarbs]     = useState("");
@@ -370,6 +382,7 @@ export default function ClientDashboardPage() {
 
   const [saving, setSaving] = useState(false);
   const [isDrafting, setIsDrafting] = useState(false);
+  const [aiSplit, setAiSplit] = useState(TRAINING_SPLITS[0].value);
 
   // ─── Queries ──────────────────────────────────────────────────────────────
 
@@ -517,8 +530,21 @@ export default function ClientDashboardPage() {
   };
   const resetDietForm = () => {
     setEditingDietId(null); setDietTitle(""); setDietDesc(""); setDietGoal("");
+    setDietWeight(""); setDietHeight("");
     setDietCals(""); setDietProtein(""); setDietCarbs(""); setDietFats("");
     setMeals([blankMeal()]); setRemovedMealIds([]);
+  };
+
+  const handleCalcTargets = () => {
+    const weightKg = Number(dietWeight);
+    const heightCm = Number(dietHeight);
+    if (!weightKg || !heightCm) return toast.error("Enter the client's weight and height first.");
+    const { calories, protein, carbs, fats } = calcNutritionTargets(weightKg, heightCm, dietGoal || "maintain");
+    setDietCals(String(calories));
+    setDietProtein(String(protein));
+    setDietCarbs(String(carbs));
+    setDietFats(String(fats));
+    toast.success("Targets calculated from weight, height & goal — adjust if needed.");
   };
 
   const openEditPlan = async (plan: Plan) => {
@@ -853,6 +879,21 @@ export default function ClientDashboardPage() {
   const handleAiDraft = async (type: "training" | "nutrition") => {
     setIsDrafting(true);
     try {
+      const schemaHint = type === "training"
+        ? `Reply with ONLY a raw JSON array (no prose, no markdown fences) of 4-8 exercises in exactly this shape:
+[{"name": "Barbell Squat", "sets": 4, "reps": "8-10", "rest": 90, "dayOfWeek": 1}]
+"dayOfWeek" is an integer 0-6 where 0=Sunday and 6=Saturday.`
+        : `Reply with ONLY a raw JSON array (no prose, no markdown fences) of 3-6 meals in exactly this shape:
+[{"name": "Grilled Chicken & Rice", "mealTime": "Lunch", "calories": 550, "protein": 45, "carbs": 60, "fats": 12, "ingredients": "chicken breast, rice, broccoli"}]
+"mealTime" must be one of: Breakfast, Lunch, Dinner, Snack.`;
+
+      // If the coach filled in body stats, steer the AI toward those targets.
+      const goalInfo = NUTRITION_GOALS.find(g => g.value === dietGoal);
+      const hasBodyStats = type === "nutrition" && !!dietWeight && !!dietHeight;
+      const bodyStatsLine = hasBodyStats
+        ? ` The client weighs ${dietWeight}kg and is ${dietHeight}cm tall, with a goal to ${(goalInfo?.label ?? "maintain weight").toLowerCase()}. Aim for roughly ${dietCals || "?"} kcal, ${dietProtein || "?"}g protein, ${dietCarbs || "?"}g carbs and ${dietFats || "?"}g fats per day spread across the meals.`
+        : "";
+
       const res = await fetch("/api/ai/coach/assistant", {
         method: "POST",
         body: JSON.stringify({
@@ -863,20 +904,55 @@ export default function ClientDashboardPage() {
             recentWorkouts: coachClient.client?.workoutLogs,
             recentNutrition: coachClient.client?.foodEntries,
             progress: coachClient.client?.progress,
+            ...(hasBodyStats ? {
+              weightKg: Number(dietWeight),
+              heightCm: Number(dietHeight),
+              goal: goalInfo?.label ?? dietGoal,
+              dailyTargets: { calories: dietCals, protein: dietProtein, carbs: dietCarbs, fats: dietFats },
+            } : {}),
           },
-          prompt: type === "training" ? "a 3-day split workout plan for muscle gain" : "a balanced high-protein diet plan",
+          prompt: type === "training"
+            ? `a workout plan for muscle gain, structured as ${TRAINING_SPLITS.find(s => s.value === aiSplit)?.prompt ?? "whichever split best fits this client"}.\n${schemaHint}`
+            : `a balanced diet plan.${bodyStatsLine}\n${schemaHint}`,
         }),
       });
       const data = await res.json();
-      const result = data.result;
+      const raw: string = data.result ?? "";
 
-      // This is a rough draft, we just put it in the description for now
+      const match = raw.match(/\[[\s\S]*\]/);
+      if (!match) throw new Error("AI response wasn't structured JSON");
+      const items = JSON.parse(match[0]);
+      if (!Array.isArray(items) || items.length === 0) throw new Error("No suggestions returned");
+
       if (type === "training") {
-        setPlanDesc(prev => (prev ? prev + "\n\n" : "") + "=== AI SUGGESTION ===\n" + result);
+        const rows: ExerciseRow[] = items
+          .map((it: any): ExerciseRow => ({
+            name:      String(it.name ?? it.exercise_name ?? "").trim(),
+            sets:      it.sets != null ? String(it.sets) : "",
+            reps:      it.reps != null ? String(it.reps) : "",
+            rest:      it.rest != null ? String(it.rest) : (it.rest_seconds != null ? String(it.rest_seconds) : ""),
+            dayOfWeek: it.dayOfWeek != null ? String(it.dayOfWeek) : (it.day_number != null ? String(it.day_number % 7) : ""),
+          }))
+          .filter((r) => r.name);
+        if (rows.length === 0) throw new Error("No exercises returned");
+        setExercises(prev => [...prev.filter(e => e.name.trim()), ...rows]);
       } else {
-        setDietDesc(prev => (prev ? prev + "\n\n" : "") + "=== AI SUGGESTION ===\n" + result);
+        const rows: MealRow[] = items
+          .map((it: any): MealRow => ({
+            name:        String(it.name ?? it.meal_name ?? "").trim(),
+            mealTime:    String(it.mealTime ?? it.meal_time ?? ""),
+            calories:    it.calories != null ? String(it.calories) : "",
+            protein:     it.protein != null ? String(it.protein) : (it.protein_grams != null ? String(it.protein_grams) : ""),
+            carbs:       it.carbs != null ? String(it.carbs) : (it.carbs_grams != null ? String(it.carbs_grams) : ""),
+            fats:        it.fats != null ? String(it.fats) : (it.fat_grams != null ? String(it.fat_grams) : ""),
+            ingredients: String(it.ingredients ?? ""),
+          }))
+          .filter((r) => r.name);
+        if (rows.length === 0) throw new Error("No meals returned");
+        setMeals(prev => [...prev.filter(m => m.name.trim()), ...rows]);
       }
-      toast.success("AI draft generated in description! Adjust it and save.");
+
+      toast.success(type === "training" ? "AI exercises added below — review and save." : "AI meals added below — review and save.");
     } catch (error) {
       toast.error("Failed to generate AI draft");
     } finally {
@@ -913,17 +989,27 @@ export default function ClientDashboardPage() {
   // ── Exercise builder (shared for create + edit) ──
   const ExerciseBuilder = () => (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="text-sm font-semibold">Exercises</p>
-        <Button 
-          variant="ghost" size="sm" 
-          className="text-xs text-emerald-600 h-7 px-2 hover:bg-emerald-50"
-          disabled={isDrafting}
-          onClick={() => handleAiDraft("training")}
-        >
-          {isDrafting ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <SparklesIcon className="w-3 h-3 mr-1" />}
-          Suggest with AI
-        </Button>
+        <div className="flex items-center gap-2">
+          <Select value={aiSplit} onValueChange={setAiSplit}>
+            <SelectTrigger className="text-xs h-7 w-[180px]"><SelectValue placeholder="Training split" /></SelectTrigger>
+            <SelectContent>
+              {TRAINING_SPLITS.map((s) => (
+                <SelectItem key={s.value} value={s.value} className="text-xs">{s.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="ghost" size="sm"
+            className="text-xs text-emerald-600 h-7 px-2 hover:bg-emerald-50"
+            disabled={isDrafting}
+            onClick={() => handleAiDraft("training")}
+          >
+            {isDrafting ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <SparklesIcon className="w-3 h-3 mr-1" />}
+            Suggest with AI
+          </Button>
+        </div>
       </div>
       {exercises.map((ex, i) => (
         <div key={i} className="border border-border rounded-lg p-3 space-y-2 bg-secondary/20">
@@ -972,26 +1058,47 @@ export default function ClientDashboardPage() {
         <div key={i} className="border border-border rounded-lg p-3 space-y-2 bg-secondary/20">
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground w-5 shrink-0 font-mono">{i+1}.</span>
-            <Input placeholder="Meal name *" value={m.name} onChange={e => upMeal(i, "name", e.target.value)} className="flex-1 min-w-0" />
+            <div className="flex-1 min-w-0 space-y-1">
+              <label className="text-xs text-muted-foreground">Meal name *</label>
+              <Input placeholder="e.g. Grilled Chicken & Rice" value={m.name} onChange={e => upMeal(i, "name", e.target.value)} />
+            </div>
             {meals.length > 1 && (
-              <button onClick={() => deleteMealRow(i)} className="text-muted-foreground hover:text-destructive shrink-0 transition-colors">
+              <button onClick={() => deleteMealRow(i)} className="text-muted-foreground hover:text-destructive shrink-0 transition-colors self-end mb-2">
                 <Trash2 className="w-4 h-4" />
               </button>
             )}
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Select value={m.mealTime} onValueChange={v => upMeal(i, "mealTime", v)}>
-              <SelectTrigger className="text-xs h-9"><SelectValue placeholder="Meal time" /></SelectTrigger>
-              <SelectContent>{mealTimeOptions.map(opt => <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>)}</SelectContent>
-            </Select>
-            <Input placeholder="Calories" type="number" value={m.calories}  onChange={e => upMeal(i, "calories",  e.target.value)} />
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">Meal time</label>
+              <Select value={m.mealTime} onValueChange={v => upMeal(i, "mealTime", v)}>
+                <SelectTrigger className="text-xs h-9"><SelectValue placeholder="Select time" /></SelectTrigger>
+                <SelectContent>{mealTimeOptions.map(opt => <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">Calories (kcal)</label>
+              <Input placeholder="e.g. 550" type="number" value={m.calories} onChange={e => upMeal(i, "calories", e.target.value)} />
+            </div>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <Input placeholder="Protein (g)" type="number" value={m.protein} onChange={e => upMeal(i, "protein", e.target.value)} />
-            <Input placeholder="Carbs (g)"   type="number" value={m.carbs}   onChange={e => upMeal(i, "carbs",   e.target.value)} />
-            <Input placeholder="Fats (g)"    type="number" value={m.fats}    onChange={e => upMeal(i, "fats",    e.target.value)} />
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">Protein (g)</label>
+              <Input placeholder="e.g. 45" type="number" value={m.protein} onChange={e => upMeal(i, "protein", e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">Carbs (g)</label>
+              <Input placeholder="e.g. 60" type="number" value={m.carbs} onChange={e => upMeal(i, "carbs", e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">Fats (g)</label>
+              <Input placeholder="e.g. 12" type="number" value={m.fats} onChange={e => upMeal(i, "fats", e.target.value)} />
+            </div>
           </div>
-          <Textarea placeholder="Ingredients (optional)" value={m.ingredients} onChange={e => upMeal(i, "ingredients", e.target.value)} rows={2} className="resize-none text-sm" />
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground">Ingredients (optional)</label>
+            <Textarea placeholder="e.g. chicken breast, rice, broccoli" value={m.ingredients} onChange={e => upMeal(i, "ingredients", e.target.value)} rows={2} className="resize-none text-sm" />
+          </div>
         </div>
       ))}
       <Button variant="outline" size="sm" className="w-full" onClick={() => setMeals(p => [...p, blankMeal()])}>
@@ -1227,14 +1334,57 @@ export default function ClientDashboardPage() {
                 <div className="space-y-4">
                   <Input placeholder="Plan title *" value={dietTitle} onChange={e => setDietTitle(e.target.value)} />
                   <Textarea placeholder="Description (optional)" value={dietDesc} onChange={e => setDietDesc(e.target.value)} rows={2} className="resize-none" />
-                  <Input placeholder="Goal (e.g. Weight loss, Muscle gain)" value={dietGoal} onChange={e => setDietGoal(e.target.value)} />
                   <div>
-                    <p className="text-sm font-semibold mb-2">Daily Targets (optional)</p>
+                    <p className="text-sm font-semibold mb-2">Client Stats &amp; Goal</p>
+                    <p className="text-xs text-muted-foreground mb-2">Used to auto-calculate the daily targets below — not saved to the client's profile.</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="space-y-1">
+                        <label className="text-xs text-muted-foreground">Weight (kg)</label>
+                        <Input placeholder="e.g. 80" type="number" min="0" value={dietWeight} onChange={e => setDietWeight(e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs text-muted-foreground">Height (cm)</label>
+                        <Input placeholder="e.g. 180" type="number" min="0" value={dietHeight} onChange={e => setDietHeight(e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs text-muted-foreground">Goal</label>
+                        <Select value={dietGoal} onValueChange={setDietGoal}>
+                          <SelectTrigger className="text-xs h-9"><SelectValue placeholder="Select goal" /></SelectTrigger>
+                          <SelectContent>
+                            {NUTRITION_GOALS.map(g => <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-sm font-semibold">Daily Targets (optional)</p>
+                      <Button
+                        variant="ghost" size="sm"
+                        className="text-xs text-emerald-600 h-7 px-2 hover:bg-emerald-50"
+                        onClick={handleCalcTargets}
+                      >
+                        <Calculator className="w-3 h-3 mr-1" /> Auto-calculate
+                      </Button>
+                    </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <Input placeholder="Calories (kcal)" type="number" value={dietCals}    onChange={e => setDietCals(e.target.value)} />
-                      <Input placeholder="Protein (g)"     type="number" value={dietProtein} onChange={e => setDietProtein(e.target.value)} />
-                      <Input placeholder="Carbs (g)"       type="number" value={dietCarbs}   onChange={e => setDietCarbs(e.target.value)} />
-                      <Input placeholder="Fats (g)"        type="number" value={dietFats}    onChange={e => setDietFats(e.target.value)} />
+                      <div className="space-y-1">
+                        <label className="text-xs text-muted-foreground">Calories (kcal)</label>
+                        <Input placeholder="e.g. 2200" type="number" value={dietCals} onChange={e => setDietCals(e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs text-muted-foreground">Protein (g)</label>
+                        <Input placeholder="e.g. 160" type="number" value={dietProtein} onChange={e => setDietProtein(e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs text-muted-foreground">Carbs (g)</label>
+                        <Input placeholder="e.g. 220" type="number" value={dietCarbs} onChange={e => setDietCarbs(e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs text-muted-foreground">Fats (g)</label>
+                        <Input placeholder="e.g. 70" type="number" value={dietFats} onChange={e => setDietFats(e.target.value)} />
+                      </div>
                     </div>
                   </div>
                   <MealBuilder />

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { addGuildXP } from "@/lib/challenges";
 
 export async function POST(req: Request) {
   try {
@@ -57,6 +58,7 @@ export async function POST(req: Request) {
           reason: `🏆 Achievement: ${achievement.name}`,
         },
       });
+      await addGuildXP(tx, userId, achievement.xp_reward);
 
       // 3. Update profile
       const profile = await tx.profile.findUnique({

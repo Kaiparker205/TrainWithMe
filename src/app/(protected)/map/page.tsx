@@ -125,7 +125,7 @@ const Map = () => {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => setUserLocation({ lat: 40.7128, lng: -74.006 })
+      () => setUserLocation({ lat: 34.05, lng: -6.45 }) // fallback: Maamora forest, Morocco
     );
   }, []);
 

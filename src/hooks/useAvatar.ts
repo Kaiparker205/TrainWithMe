@@ -21,6 +21,8 @@ export interface UserAvatar {
   body_type: string;
   skin_tone: string;
   hair_color: string;
+  animation?: string | null;
+  skin?: string | null;
   equipped_items: Record<string, string>;
   created_at: string;
   updated_at: string;

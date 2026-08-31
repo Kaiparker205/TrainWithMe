@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "sonner";
 import { NextAuthProvider } from "@/components/providers/NextAuthProvider";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import Footer from "@/components/Footer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -39,7 +40,10 @@ export default function RootLayout({
         <NextAuthProvider>
           <QueryProvider>
             <CurrencyProvider>
-              <I18nProvider>{children}</I18nProvider>
+              <I18nProvider>
+                {children}
+                <Footer />
+              </I18nProvider>
             </CurrencyProvider>
           </QueryProvider>
         </NextAuthProvider>

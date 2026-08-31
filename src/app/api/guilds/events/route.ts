@@ -50,6 +50,30 @@ export async function POST(req: Request) {
       return new NextResponse("Invalid startTime value", { status: 400 });
     }
 
+    const membership = await prisma.guildMember.findUnique({
+      where: { guildId_userId: { guildId, userId: session.user.id } },
+    });
+    if (!membership || membership.role.toUpperCase() !== "LEADER") {
+      return new NextResponse("Only the guild leader can create events", { status: 403 });
+    }
+
+    // One event per guild per calendar week (Monday–Sunday)
+    const weekStart = new Date(parsedStart);
+    weekStart.setHours(0, 0, 0, 0);
+    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekEnd.getDate() + 7);
+
+    const existingEvent = await prisma.guildEvent.findFirst({
+      where: {
+        guildId,
+        startTime: { gte: weekStart, lt: weekEnd },
+      },
+    });
+    if (existingEvent) {
+      return new NextResponse("Your guild already has an event this week. Only one event per week is allowed.", { status: 409 });
+    }
+
     const event = await prisma.guildEvent.create({
       data: {
         guildId,

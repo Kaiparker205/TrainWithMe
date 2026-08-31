@@ -4,6 +4,7 @@ import { OrbitControls, Environment, useKeyboardControls, KeyboardControls, Text
 import * as THREE from "three";
 import AvatarGLBInner from "@/components/avatar/AvatarGLBInner";
 import type { AvatarAnimation } from "@/components/avatar/AvatarGLBInner";
+import OtherPlayers, { type OtherPlayer } from "@/components/zones/OtherPlayers";
 
 useGLTF.preload("/models/Avatar.glb");
 
@@ -14,6 +15,7 @@ interface BoxingRingProps {
   pantsColor?: string;
   shoesColor?: string;
   bodyType?: string;
+  otherPlayers?: OtherPlayer[];
 }
 
 enum Controls {
@@ -148,27 +150,41 @@ const PunchingBag = ({ position }: { position: [number, number, number] }) => {
   );
 };
 
+// The ring canvas (8x8 box at y=0.5, 0.3 thick) tops out at y=0.65; the arena floor is y=0
+const RING_HALF = 4;
+const RING_TOP = 0.65;
+const isOnRing = (x: number, z: number) => Math.abs(x) < RING_HALF && Math.abs(z) < RING_HALF;
+
 // Movable Avatar with boxing stance
 const MovableAvatar = ({ userName = "Athlete" }: { userName?: string }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const [pos, setPos]           = useState<[number, number, number]>([0, 0.65, 0]);
+  const [pos, setPos]           = useState<[number, number, number]>([0, 0, 0]);
   const [rotation, setRotation] = useState(0);
+  const [isJumping, setIsJumping] = useState(false);
   const [animation, setAnimation] = useState<AvatarAnimation>("Standing");
+
+  const currentY = useRef(RING_TOP);
+  const velocityY = useRef(0);
+  const jumpPressed = useRef(false);
 
   const forward  = useKeyboardControls<Controls>(s => s.forward);
   const backward = useKeyboardControls<Controls>(s => s.backward);
   const left     = useKeyboardControls<Controls>(s => s.left);
   const right    = useKeyboardControls<Controls>(s => s.right);
+  const jump     = useKeyboardControls<Controls>(s => s.jump);
   const interact = useKeyboardControls<Controls>(s => s.interact);
   const sprint   = useKeyboardControls<Controls>(s => s.sprint);
 
   const baseSpeed = 0.05;
+  const gravity   = 0.006;
+  const jumpForce = 0.15;
 
   useEffect(() => {
     if (interact)                                   setAnimation("Jab Cross");
+    else if (isJumping)                             setAnimation("Jump Push Up");
     else if (forward || backward || left || right)  setAnimation("Standard Walk");
     else                                            setAnimation("Standing");
-  }, [interact, forward, backward, left, right]);
+  }, [interact, isJumping, forward, backward, left, right]);
 
   useFrame(() => {
     if (!groupRef.current) return;
@@ -182,17 +198,37 @@ const MovableAvatar = ({ userName = "Athlete" }: { userName?: string }) => {
 
     if (dx !== 0 || dz !== 0) setRotation(Math.atan2(dx, dz));
 
-    const newX = Math.max(-3, Math.min(3, pos[0] + dx));
-    const newZ = Math.max(-3, Math.min(3, pos[2] + dz));
-    setPos([newX, 0.65, newZ]);
+    // Roam the whole arena, not just the ring
+    const newX = Math.max(-12, Math.min(12, pos[0] + dx));
+    const newZ = Math.max(-12, Math.min(12, pos[2] + dz));
+    setPos([newX, 0, newZ]);
 
-    groupRef.current.position.set(newX, 0.65, newZ);
+    const groundY = isOnRing(newX, newZ) ? RING_TOP : 0;
+
+    if (jump && !jumpPressed.current && !isJumping && currentY.current <= groundY + 0.01) {
+      velocityY.current = jumpForce;
+      setIsJumping(true);
+      jumpPressed.current = true;
+    }
+    if (!jump) jumpPressed.current = false;
+
+    velocityY.current -= gravity;
+    let y = currentY.current + velocityY.current;
+    if (y <= groundY) {
+      // Ease onto the new ground level when stepping between ring and floor
+      y = velocityY.current < -0.05 ? groundY : THREE.MathUtils.lerp(currentY.current, groundY, 0.2);
+      velocityY.current = 0;
+      if (isJumping) setIsJumping(false);
+    }
+    currentY.current = y;
+
+    groupRef.current.position.set(newX, currentY.current, newZ);
     groupRef.current.rotation.y = rotation;
   });
 
   return (
-    <group ref={groupRef} position={[pos[0], 0.65, pos[2]]}>
-      <Billboard position={[0, 1.2, 0]}>
+    <group ref={groupRef} position={[pos[0], RING_TOP, pos[2]]}>
+      <Billboard position={[0, 1.85, 0]}>
         <Text
           fontSize={0.2}
           color="white"
@@ -227,7 +263,8 @@ const BoxingRingScene = (props: BoxingRingProps & { userName?: string }) => {
       <PunchingBag position={[8, 0, -8]} />
       
       <MovableAvatar userName={props.userName} />
-      
+      <OtherPlayers players={props.otherPlayers} />
+
       <OrbitControls
         enableZoom={true}
         maxPolarAngle={Math.PI / 2.2}
@@ -263,6 +300,7 @@ const BoxingRing3D = (props: BoxingRingProps & { userName?: string }) => {
         <p className="font-bold mb-1">Controls:</p>
         <p>WASD / Arrows - Move</p>
         <p>Shift - Sprint</p>
+        <p>Space - Jump</p>
         <p>E - Punch</p>
       </div>
     </div>

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,16 +15,23 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Users, Trophy, ArrowLeft, Dumbbell, Crown,
-  LogIn, LogOut, Sparkles, Settings, Maximize2, MapPin, UserPlus, MessageCircle, Loader2, Pencil, Zap,
+  LogIn, LogOut, Sparkles, Maximize2, MapPin, UserPlus, MessageCircle, Loader2, Pencil, Flag,
 } from "lucide-react";
-import Avatar3D, { type AvatarAnimation } from "@/components/avatar/Avatar3D";
-import AvatarCustomizer from "@/components/avatar/AvatarCustomizer";
+import { type AvatarAnimation } from "@/components/avatar/Avatar3D";
+import { setAvatarSkin } from "@/lib/avatarSkinStore";
 import GymSpace3D from "@/components/zones/GymSpace3D";
 import OutdoorField3D from "@/components/zones/OutdoorField3D";
 import BoxingRing3D from "@/components/zones/BoxingRing3D";
+import SwimmingPool3D from "@/components/zones/SwimmingPool3D";
+import ForestTrail3D from "@/components/zones/ForestTrail3D";
+import Beach3D from "@/components/zones/Beach3D";
+import RunningTrack3D from "@/components/zones/RunningTrack3D";
 import { GuildCard } from "@/components/guilds/GuildCard";
 import { TrainingPartnerChat } from "@/components/partners/TrainingPartnerChat";
 import { AIZoneAudit } from "@/components/zones/AIZoneAudit";
+import { ZoneParticipation } from "@/components/zones/ZoneParticipation";
+import { ZoneChat } from "@/components/zones/ZoneChat";
+import type { OtherPlayer } from "@/components/zones/OtherPlayers";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
 
@@ -40,14 +48,14 @@ interface Zone {
   category: string; member_count: number | null;
   latitude: number | null; longitude: number | null; address: string | null;
   creatorId: string | null;
+  qrCode: string | null;
+  startDate: string | null; endDate: string | null;
+  trainingArea: string | null;
 }
 interface ZoneMember {
   id: string;
-  profiles: { name: string | null; avatar_url: string | null; level: number | null; rank: Rank | string | null } | null;
-}
-interface UserAvatar {
-  skin_tone: string | null; hair_color: string | null; body_type: string | null;
-  equipped_items: Record<string, string> | null;
+  userId: string;
+  user: { profile: { name: string | null; avatarUrl: string | null; level: number | null; rank: Rank | string | null } | null } | null;
 }
 interface Rank { id: string; name: string; minLevel: number; badge3DModelUrl: string | null }
 interface Profile {
@@ -68,6 +76,10 @@ interface TrainingLocation {
   address: string | null; rating: number;
 }
 
+interface PresenceEntry {
+  userId: string; name: string; avatarUrl: string | null; skin: string; lastActiveAt: string;
+}
+
 const rankName = (rank: Rank | string | null | undefined, fallback: string): string =>
   rank == null ? fallback : typeof rank === "object" ? rank.name : rank;
 
@@ -81,14 +93,30 @@ async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
 
 // ─── Hooks ────────────────────────────────────────────────────────────────────
 
-const useZoneById    = (id: string) => useQuery<Zone>({ queryKey: ["zone", id], queryFn: () => apiFetch(`/api/zones/${id}`), enabled: !!id });
-const useZoneMembers  = (id: string) => useQuery<ZoneMember[]>({ queryKey: ["zone-members", id], queryFn: () => apiFetch(`/api/zones/members?zoneId=${id}`), enabled: !!id });
+const useZoneById    = (id: string) => useQuery<Zone>({ queryKey: ["zone", id], queryFn: () => apiFetch(`/api/zones/${id}`), enabled: !!id, refetchInterval: 15000 });
+const useZoneMembers  = (id: string) => useQuery<ZoneMember[]>({ queryKey: ["zone-members", id], queryFn: () => apiFetch(`/api/zones/members?zoneId=${id}`), enabled: !!id, refetchInterval: 10000 });
 const useIsZoneMember = (id: string) => useQuery<boolean>({ queryKey: ["zone-membership", id], queryFn: () => apiFetch(`/api/zones/membership?zoneId=${id}`), enabled: !!id });
-const useUserAvatar   = () => useQuery<UserAvatar | null>({ queryKey: ["user-avatar"], queryFn: () => apiFetch("/api/profile/avatar") });
 const useProfile      = () => useQuery<Profile>({ queryKey: ["profile"], queryFn: () => apiFetch("/api/profile") });
+const useSavedAvatar  = () => useQuery<{ animation?: string; skin?: string } | null>({ queryKey: ["user-avatar"], queryFn: () => apiFetch("/api/profile/avatar") });
 const useGuilds       = (zoneId?: string) => useQuery<Guild[]>({ queryKey: ["guilds", zoneId], queryFn: () => apiFetch(`/api/guilds${zoneId ? `?zoneId=${zoneId}` : ""}`) });
 const useMyPartners   = () => useQuery<Partner[]>({ queryKey: ["my-partners"], queryFn: () => apiFetch("/api/partners") });
 const useTrainingLocations = () => useQuery<TrainingLocation[]>({ queryKey: ["locations-zone"], queryFn: () => apiFetch("/api/locations") });
+const useZonePresence = (id: string, enabled: boolean) => useQuery<PresenceEntry[]>({
+  queryKey: ["zone-presence", id],
+  queryFn: () => apiFetch(`/api/zones/${id}/presence`),
+  enabled: enabled && !!id,
+  refetchInterval: 5000,
+});
+
+function useZoneHeartbeat(zoneId: string, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || !zoneId) return;
+    const ping = () => { apiFetch(`/api/zones/${zoneId}/presence`, { method: "POST" }).catch(() => {}); };
+    ping();
+    const interval = setInterval(ping, 10000);
+    return () => clearInterval(interval);
+  }, [zoneId, enabled]);
+}
 
 function useJoinZone() {
   const qc = useQueryClient();
@@ -122,22 +150,47 @@ function useUpdateZoneLocation(zoneId: string) {
   });
 }
 
+function useEndZone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (zoneId: string) =>
+      apiFetch(`/api/zones/${zoneId}`, { method: "PATCH", body: JSON.stringify({ endDate: new Date().toISOString() }) }),
+    onSuccess: (_, zoneId) => qc.invalidateQueries({ queryKey: ["zone", zoneId] }),
+  });
+}
+
 // ─── 3D environment helpers ───────────────────────────────────────────────────
 
-const get3DEnvironment = (category: string, props: Record<string, unknown>) => {
+// Fallback for zones created before the training area picker existed
+const areaFromCategory = (category: string): string => {
   switch (category) {
     case "outdoor_sports":
-    case "team_sports": return <OutdoorField3D {...props} />;
-    case "combat_sports": return <BoxingRing3D {...props} />;
+    case "team_sports": return "outdoor_field";
+    case "combat_sports": return "boxing_ring";
+    default: return "gym";
+  }
+};
+
+const get3DEnvironment = (area: string, props: Record<string, unknown>) => {
+  switch (area) {
+    case "outdoor_field": return <OutdoorField3D {...props} />;
+    case "boxing_ring": return <BoxingRing3D {...props} />;
+    case "swimming_pool": return <SwimmingPool3D {...props} />;
+    case "forest": return <ForestTrail3D {...props} />;
+    case "beach": return <Beach3D {...props} />;
+    case "running_track": return <RunningTrack3D {...props} />;
     default: return <GymSpace3D {...props} />;
   }
 };
 
-const getEnvironmentName = (category: string, t: (k: string) => string) => {
-  switch (category) {
-    case "outdoor_sports":
-    case "team_sports": return t("zones.outdoorField");
-    case "combat_sports": return t("zones.boxingRing");
+const getEnvironmentName = (area: string, t: TFunction) => {
+  switch (area) {
+    case "outdoor_field": return t("zones.outdoorField");
+    case "boxing_ring": return t("zones.boxingRing");
+    case "swimming_pool": return t("zones.swimmingPool", "Swimming Pool");
+    case "forest": return t("zones.forest", "Forest");
+    case "beach": return t("zones.beach", "Beach");
+    case "running_track": return t("zones.runningTrack", "Running Track");
     default: return t("zones.gym");
   }
 };
@@ -152,22 +205,28 @@ const ZoneDetail = () => {
   const { data: zone, isLoading: zoneLoading } = useZoneById(id);
   const { data: members, isLoading: membersLoading } = useZoneMembers(id);
   const { data: isMember } = useIsZoneMember(id);
-  const { data: userAvatar } = useUserAvatar();
   const { data: profile } = useProfile();
+  const { data: savedAvatar } = useSavedAvatar();
+  const { data: presence } = useZonePresence(id, !!isMember);
+  useZoneHeartbeat(id, !!isMember);
+
+  // Feed the saved skin to every 3D scene on this page
+  useEffect(() => {
+    if (savedAvatar?.skin) setAvatarSkin(savedAvatar.skin);
+  }, [savedAvatar?.skin]);
   const { data: guilds } = useGuilds(id);
   const { data: partners } = useMyPartners();
   const { data: locations } = useTrainingLocations();
   const joinZone = useJoinZone();
   const leaveZone = useLeaveZone();
   const invitePartner = useInvitePartnerToZone();
+  const endZone = useEndZone();
 
-  const [showCustomizer, setShowCustomizer] = useState(false);
   const [showFullGym, setShowFullGym] = useState(false);
   const [chatPartnership, setChatPartnership] = useState<Partner | null>(null);
   const [editLocationOpen, setEditLocationOpen] = useState(false);
   const [pickedLocation, setPickedLocation] = useState<{ lat: number; lng: number; address: string } | null>(null);
-  const [showAnimationPicker, setShowAnimationPicker] = useState(false);
-  const [activeAnimation, setActiveAnimation] = useState<AvatarAnimation | null>(null);
+  const [endZoneOpen, setEndZoneOpen] = useState(false);
 
   // Mock data for new features
   const mockActivities = [
@@ -188,6 +247,16 @@ const ZoneDetail = () => {
   const handleLeaveZone = async () => {
     try { await leaveZone.mutateAsync(id); toast.success(t("zones.leftToast", "Left the zone")); }
     catch { toast.error(t("zones.leaveFailedToast", "Failed to leave zone")); }
+  };
+
+  const handleEndZone = async () => {
+    try {
+      await endZone.mutateAsync(id);
+      toast.success(t("zones.endedToast", "Zone ended"));
+      setEndZoneOpen(false);
+    } catch {
+      toast.error(t("zones.endFailedToast", "Failed to end zone"));
+    }
   };
 
   const handleInvitePartner = async (partnerId: string, partnerName: string | null) => {
@@ -218,7 +287,9 @@ const ZoneDetail = () => {
     );
   }
 
-  const isCreator = zone.creatorId === profile?.userId;
+  const isCreator = zone.creatorId != null && zone.creatorId === profile?.userId;
+  const isEnded = !!zone.endDate && new Date() > new Date(zone.endDate);
+  const trainingArea = zone.trainingArea || areaFromCategory(zone.category);
 
   const getCategoryAnimation = (category: string): AvatarAnimation => {
     switch (category) {
@@ -229,10 +300,19 @@ const ZoneDetail = () => {
     }
   };
 
+  // Everyone else currently active in the zone (excluding me), rendered as static presence avatars in the 3D space
+  const otherPlayers: OtherPlayer[] = (presence ?? [])
+    .filter((p) => p.userId !== profile?.userId)
+    .map((p) => ({ userId: p.userId, name: p.name, skin: p.skin }));
+
+  const activeUserIds = new Set((presence ?? []).map((p) => p.userId));
+
   const avatarProps = {
-    animation: activeAnimation ?? getCategoryAnimation(zone.category),
+    // Signature move chosen in the profile (3D Avatar tab), else the zone's default
+    animation: (savedAvatar?.animation as AvatarAnimation) ?? getCategoryAnimation(zone.category),
     headFollow: true,
     userName: profile?.name ?? t("zones.athlete", "Athlete"),
+    otherPlayers,
   };
 
   // Build zone marker for map (if it has coordinates)
@@ -259,13 +339,55 @@ const ZoneDetail = () => {
             <div className="flex items-center gap-2">
               <Dumbbell className="w-6 h-6 text-primary" />
               <h1 className="text-3xl font-heading font-bold">{zone.name}</h1>
+              <Badge variant={isEnded ? "secondary" : "default"}>
+                {isEnded ? t("zones.ended", "Ended") : t("zones.active", "Active")}
+              </Badge>
             </div>
             <p className="text-muted-foreground mt-1">{zone.description}</p>
+            {(zone.startDate || zone.endDate) && (
+              <p className="text-xs text-muted-foreground mt-1">
+                {zone.startDate ? new Date(zone.startDate).toLocaleDateString() : "—"}
+                {" → "}
+                {zone.endDate ? new Date(zone.endDate).toLocaleDateString() : "—"}
+              </p>
+            )}
           </div>
         </div>
-        <Badge variant="outline" className="text-lg px-4 py-2">
-          <Users className="w-4 h-4 mr-2" />{t("zones.memberCount", { count: zone.member_count ?? 0 })}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="text-lg px-4 py-2">
+            <Users className="w-4 h-4 mr-2" />{t("zones.memberCount", { count: zone.member_count ?? 0 })}
+          </Badge>
+          {isCreator && !isEnded && (
+            <Dialog open={endZoneOpen} onOpenChange={setEndZoneOpen}>
+              <DialogTrigger asChild>
+                <Button variant="destructive" size="sm" className="gap-1.5">
+                  <Flag className="w-3.5 h-3.5" />{t("zones.endZone", "End Zone")}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[420px]">
+                <DialogHeader>
+                  <DialogTitle>{t("zones.endZoneConfirmTitle", "End this zone?")}</DialogTitle>
+                </DialogHeader>
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    "zones.endZoneConfirmDesc",
+                    'This marks "{{name}}" as ended for everyone. Members will no longer be able to check in or train here, but the zone and its history stay visible.',
+                    { name: zone.name }
+                  )}
+                </p>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button variant="outline" onClick={() => setEndZoneOpen(false)}>
+                    {t("common.cancel", "Cancel")}
+                  </Button>
+                  <Button variant="destructive" disabled={endZone.isPending} onClick={handleEndZone}>
+                    {endZone.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    <Flag className="w-4 h-4 mr-2" />{t("zones.endZone", "End Zone")}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          )}
+        </div>
       </div>
 
       {/* 3D Training Space */}
@@ -274,7 +396,13 @@ const ZoneDetail = () => {
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="font-heading flex items-center gap-2">
               <Dumbbell className="w-5 h-5 text-primary" />
-              {t("zones.training")} — {getEnvironmentName(zone.category, t)}
+              {t("zones.training")} — {getEnvironmentName(trainingArea, t)}
+              {otherPlayers.length > 0 && (
+                <Badge variant="outline" className="ml-2 border-green-500/40 text-green-500">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse mr-1.5" />
+                  {t("zones.othersHere", "{{count}} here now", { count: otherPlayers.length })}
+                </Badge>
+              )}
             </CardTitle>
             <Dialog open={showFullGym} onOpenChange={setShowFullGym}>
               <DialogTrigger asChild>
@@ -282,19 +410,29 @@ const ZoneDetail = () => {
               </DialogTrigger>
               <DialogContent className="max-w-6xl h-[80vh]">
                 <DialogHeader>
-                  <DialogTitle className="font-heading">{zone.name} — {getEnvironmentName(zone.category, t)}</DialogTitle>
+                  <DialogTitle className="font-heading">{zone.name} — {getEnvironmentName(trainingArea, t)}</DialogTitle>
                 </DialogHeader>
-                <div className="flex-1 h-full min-h-[500px]">{get3DEnvironment(zone.category, avatarProps)}</div>
+                <div className="flex-1 h-full min-h-[500px]">{get3DEnvironment(trainingArea, avatarProps)}</div>
               </DialogContent>
             </Dialog>
           </CardHeader>
           <CardContent>
-            <div className="h-[350px] rounded-lg overflow-hidden">{get3DEnvironment(zone.category, avatarProps)}</div>
+            <div className="h-[350px] rounded-lg overflow-hidden">{get3DEnvironment(trainingArea, avatarProps)}</div>
           </CardContent>
         </Card>
       )}
 
       <AIZoneAudit zoneData={{ name: zone.name, category: zone.category, description: zone.description }} />
+
+      {/* QR Participation */}
+      <ZoneParticipation
+        zoneId={zone.id}
+        zoneName={zone.name}
+        qrCode={zone.qrCode}
+        isCreator={isCreator}
+        isEnded={isEnded}
+        currentUserId={profile?.userId}
+      />
 
       {/* Zone Map */}
       <Card className="bg-card border-border overflow-hidden">
@@ -343,7 +481,11 @@ const ZoneDetail = () => {
                     onClick={async () => {
                       if (!pickedLocation) return;
                       try {
-                        await updateLocation.mutateAsync(pickedLocation);
+                        await updateLocation.mutateAsync({
+                          latitude: pickedLocation.lat,
+                          longitude: pickedLocation.lng,
+                          address: pickedLocation.address,
+                        });
                         toast.success(t("zones.locationSaved", "Location saved!"));
                         setEditLocationOpen(false);
                       } catch {
@@ -378,72 +520,6 @@ const ZoneDetail = () => {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* Double-click opens animation picker */}
-            <div
-              className="relative h-[300px] rounded-lg overflow-hidden bg-gradient-to-b from-secondary/30 to-background cursor-pointer group/avatar"
-              onDoubleClick={() => setShowAnimationPicker(true)}
-            >
-              <Avatar3D {...avatarProps} enableControls />
-              {/* Current animation badge */}
-              <div className="absolute top-2 left-2 pointer-events-none">
-                <span className="inline-flex items-center gap-1 text-xs font-medium bg-background/80 backdrop-blur-sm border border-border text-foreground px-2 py-0.5 rounded-full shadow-sm">
-                  <Zap className="w-3 h-3 text-primary" />
-                  {activeAnimation ?? getCategoryAnimation(zone.category)}
-                </span>
-              </div>
-              {/* Hover hint */}
-              <div className="absolute bottom-2 left-0 right-0 flex justify-center pointer-events-none">
-                <span className="text-xs text-muted-foreground bg-background/70 backdrop-blur-sm px-2 py-0.5 rounded-full opacity-0 group-hover/avatar:opacity-100 transition-opacity">
-                  Double-click to change move
-                </span>
-              </div>
-            </div>
-
-            {/* Animation picker dialog */}
-            <Dialog open={showAnimationPicker} onOpenChange={setShowAnimationPicker}>
-              <DialogContent className="sm:max-w-[520px]">
-                <DialogHeader>
-                  <DialogTitle className="font-heading flex items-center gap-2">
-                    <Zap className="w-5 h-5 text-primary" />Choose a Move
-                  </DialogTitle>
-                </DialogHeader>
-                <div className="grid grid-cols-2 gap-2 py-2">
-                  {(
-                    [
-                      { anim: "Standing",           label: "Idle Stand",       emoji: "🧍" },
-                      { anim: "Standard Walk",       label: "Walk",             emoji: "🚶" },
-                      { anim: "Jump Push Up",        label: "Jump Push-Up",     emoji: "💪" },
-                      { anim: "Situps",              label: "Sit-Ups",          emoji: "🏋️" },
-                      { anim: "Jab Cross",           label: "Jab Cross",        emoji: "🥊" },
-                      { anim: "Mma Kick",            label: "MMA Kick",         emoji: "🦵" },
-                      { anim: "Lead Jab",            label: "Lead Jab",         emoji: "👊" },
-                      { anim: "Illegal Elbow Punch", label: "Elbow Strike",     emoji: "⚡" },
-                      { anim: "Falling",             label: "Falling",          emoji: "😵" },
-                      { anim: "Typing",              label: "Typing",           emoji: "⌨️" },
-                    ] as { anim: AvatarAnimation; label: string; emoji: string }[]
-                  ).map(({ anim, label, emoji }) => (
-                    <button
-                      key={anim}
-                      onClick={() => { setActiveAnimation(anim); setShowAnimationPicker(false); }}
-                      className={`flex items-center gap-3 p-3 rounded-lg border-2 text-left transition-all hover:border-primary hover:bg-primary/5 ${
-                        (activeAnimation ?? getCategoryAnimation(zone.category)) === anim
-                          ? "border-primary bg-primary/10"
-                          : "border-border"
-                      }`}
-                    >
-                      <span className="text-2xl leading-none">{emoji}</span>
-                      <span className="text-sm font-medium">{label}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="flex justify-end pt-1">
-                  <Button variant="ghost" size="sm" onClick={() => { setActiveAnimation(null); setShowAnimationPicker(false); }}>
-                    Reset to default
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-
             <div className="text-center">
               <p className="font-heading font-bold text-lg">{profile?.name ?? t("zones.athlete", "Athlete")}</p>
               <div className="flex items-center justify-center gap-2 mt-1">
@@ -475,15 +551,11 @@ const ZoneDetail = () => {
             )}
 
             <div className="flex gap-2">
-              <Dialog open={showCustomizer} onOpenChange={setShowCustomizer}>
-                <DialogTrigger asChild>
-                  <Button variant="outline" className="flex-1"><Settings className="w-4 h-4 mr-2" />{t("zones.customize", "Customize")}</Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-                  <DialogHeader><DialogTitle className="font-heading">{t("zones.customize", "Customize Your Avatar")}</DialogTitle></DialogHeader>
-                  <AvatarCustomizer onClose={() => setShowCustomizer(false)} />
-                </DialogContent>
-              </Dialog>
+              <Link href="/profile" className="flex-1">
+                <Button variant="outline" className="w-full">
+                  <Sparkles className="w-4 h-4 mr-2" />{t("zones.customizeInProfile", "Customize in Profile")}
+                </Button>
+              </Link>
               {isMember ? (
                 <Button variant="destructive" onClick={handleLeaveZone} disabled={leaveZone.isPending}>
                   <LogOut className="w-4 h-4 mr-2" />{t("zones.leave", "Leave")}
@@ -500,8 +572,9 @@ const ZoneDetail = () => {
         {/* Members / Guilds / Partners */}
         <div className="lg:col-span-2 space-y-6">
           <Tabs defaultValue="members" className="w-full">
-            <TabsList className="grid w-full grid-cols-3 bg-secondary">
+            <TabsList className="grid w-full grid-cols-4 bg-secondary">
               <TabsTrigger value="members"><Users className="w-4 h-4 mr-2" />{t("zones.membersTab", "Members")} ({members?.length ?? 0})</TabsTrigger>
+              <TabsTrigger value="chat"><MessageCircle className="w-4 h-4 mr-2" />{t("zones.chatTab", "Chat")}</TabsTrigger>
               <TabsTrigger value="guilds"><Crown className="w-4 h-4 mr-2" />{t("zones.guildsTab", "Guilds")} ({guilds?.length ?? 0})</TabsTrigger>
               <TabsTrigger value="partners"><UserPlus className="w-4 h-4 mr-2" />{t("zones.partnersTab", "Partners")} ({acceptedPartners.length})</TabsTrigger>
             </TabsList>
@@ -517,15 +590,14 @@ const ZoneDetail = () => {
                   ) : members && members.length > 0 ? (
                     <ScrollArea className="h-[400px]">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {members.map((member, idx) => {
-                          // Simulate live status for demo
-                          const isLive = idx % 3 === 0;
+                        {members.map((member) => {
+                          const isLive = activeUserIds.has(member.userId);
                           return (
                             <div key={member.id} className="flex items-center gap-3 p-3 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors group relative">
                               <div className="relative">
                                 <Avatar className="h-12 w-12 border-2 border-transparent group-hover:border-primary/50 transition-all">
-                                  <AvatarImage src={member.profiles?.avatar_url ?? ""} />
-                                  <AvatarFallback className="bg-primary/10 text-primary">{member.profiles?.name?.charAt(0) ?? "A"}</AvatarFallback>
+                                  <AvatarImage src={member.user?.profile?.avatarUrl ?? ""} />
+                                  <AvatarFallback className="bg-primary/10 text-primary">{member.user?.profile?.name?.charAt(0) ?? "A"}</AvatarFallback>
                                 </Avatar>
                                 {isLive && (
                                   <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 border-2 border-background animate-pulse shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
@@ -533,12 +605,12 @@ const ZoneDetail = () => {
                               </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <p className="font-medium truncate">{member.profiles?.name ?? t("zones.athlete", "Athlete")}</p>
+                                  <p className="font-medium truncate">{member.user?.profile?.name ?? t("zones.athlete", "Athlete")}</p>
                                   {isLive && <Badge variant="outline" className="text-[8px] h-3 px-1 border-green-500/50 text-green-500 uppercase font-bold">{t("zones.live", "Live")}</Badge>}
                                 </div>
                                 <div className="flex items-center gap-2">
-                                  <Badge variant="outline" className="text-xs">{t("zones.lvl", "Lvl")} {member.profiles?.level ?? 1}</Badge>
-                                  <span className="text-xs text-muted-foreground">{rankName(member.profiles?.rank, t("gamification.rankBronze", "Bronze"))}</span>
+                                  <Badge variant="outline" className="text-xs">{t("zones.lvl", "Lvl")} {member.user?.profile?.level ?? 1}</Badge>
+                                  <span className="text-xs text-muted-foreground">{rankName(member.user?.profile?.rank, t("gamification.rankBronze", "Bronze"))}</span>
                                 </div>
                               </div>
                               <Trophy className="w-4 h-4 text-primary/50 group-hover:text-primary transition-colors" />
@@ -555,6 +627,22 @@ const ZoneDetail = () => {
                   )}
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="chat" className="mt-4">
+              {isMember ? (
+                <ZoneChat zoneId={id} />
+              ) : (
+                <Card className="bg-card border-border">
+                  <CardContent className="py-12 text-center text-muted-foreground">
+                    <MessageCircle className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                    <p>{t("zones.chatJoinRequired", "Join the zone to chat with its members.")}</p>
+                    <Button onClick={handleJoinZone} disabled={joinZone.isPending} className="mt-4">
+                      <LogIn className="w-4 h-4 mr-2" />{t("zones.enterZone", "Enter Zone")}
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
             </TabsContent>
 
             <TabsContent value="guilds" className="mt-4">

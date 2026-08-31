@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { addGuildXP } from "@/lib/challenges";
 
 const BASE_WORKOUT_XP = 20; // XP awarded per workout (multiplied by streak multiplier)
 
@@ -54,6 +55,7 @@ export async function updateWorkoutStreak(
   const workoutXP = Math.round(BASE_WORKOUT_XP * multiplier);
   const workoutReason = `💪 Workout logged (${currentStreak} day streak)`;
   await tx.xPTransaction.create({ data: { userId, amount: workoutXP, reason: workoutReason } });
+  await addGuildXP(tx, userId, workoutXP);
 
   const profileForBase = await tx.profile.findUnique({ where: { userId } });
   if (profileForBase) {
@@ -91,6 +93,7 @@ export async function updateWorkoutStreak(
     await tx.xPTransaction.create({
       data: { userId, amount: milestone.bonusXp, reason },
     });
+    await addGuildXP(tx, userId, milestone.bonusXp);
 
     // Update profile XP and level
     const profile = await tx.profile.findUnique({ where: { userId } });

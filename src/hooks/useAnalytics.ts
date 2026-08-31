@@ -5,15 +5,24 @@ import { useQuery } from "@tanstack/react-query";
 export interface AnalyticsData {
   userGrowth: { date: string; count: number }[];
   activityTrends: { date: string; workouts: number; posts: number }[];
+  xpPerDay: { date: string; xp: number }[];
   engagementMetrics: {
     dailyActiveUsers: number;
     avgSessionsPerUser: number;
     totalWorkouts: number;
     totalPosts: number;
     totalChallengesCompleted: number;
+    totalUsers: number;
+    newUsers: number;
+    activeUsers7d: number;
+    bannedUsers: number;
+    vipMembers: number;
+    coaches: number;
   };
   zoneStats: { zone: string; members: number; posts: number }[];
   topUsers: { name: string; xp: number; level: number }[];
+  roleDistribution: { role: string; count: number }[];
+  guildStats: { guild: string; members: number; xp: number; level: number }[];
 }
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────

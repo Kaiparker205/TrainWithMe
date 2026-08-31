@@ -1,25 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/auth";
+import { requirePageRole } from "@/lib/requirePageRole";
 
 export async function GET() {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-
-    // Check if user is SUPER_ADMIN
-    const userRole = await prisma.userRole.findFirst({
-      where: {
-        userId: session.user.id,
-        role: "SUPER_ADMIN",
-      },
-    });
-
-    if (!userRole) {
-      return new NextResponse("Forbidden", { status: 403 });
-    }
+    const guard = await requirePageRole("/admin/users");
+    if (guard.error) return guard.error;
 
     const profiles = await prisma.profile.findMany({
       include: {
@@ -42,6 +28,8 @@ export async function GET() {
       avatar_url: profile.avatarUrl,
       created_at: profile.createdAt,
       roles: profile.user.roles,
+      is_banned: profile.user.isBanned,
+      ban_reason: profile.user.banReason,
     }));
 
     return NextResponse.json(result);

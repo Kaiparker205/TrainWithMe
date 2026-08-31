@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useAnimations, useFBX, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
+import { AVATAR_SKINS, type AvatarSkinTint } from "@/constants/avatars";
+import { getAvatarSkin, subscribeAvatarSkin } from "@/lib/avatarSkinStore";
 
 // Fix for broken absolute texture paths in FBX/GLB files
 if (typeof window !== "undefined") {
@@ -58,15 +60,59 @@ export type AvatarAnimation =
 
 interface Props {
   animation?: AvatarAnimation;
+  /** Skin id from AVATAR_SKINS; falls back to the globally saved skin */
+  skin?: string;
 }
 
-const AvatarGLBInner = ({ animation = "Standing" }: Props) => {
+function tintMaterial(m: THREE.Material, tint: AvatarSkinTint): THREE.Material {
+  const mat = m.clone() as THREE.MeshStandardMaterial;
+  if (tint.color && "color" in mat) mat.color = new THREE.Color(tint.color);
+  if (tint.emissive && "emissive" in mat) {
+    mat.emissive = new THREE.Color(tint.emissive);
+    mat.emissiveIntensity = tint.emissiveIntensity ?? 0.3;
+  }
+  if (tint.metalness !== undefined && "metalness" in mat) mat.metalness = tint.metalness;
+  if (tint.roughness !== undefined && "roughness" in mat) mat.roughness = tint.roughness;
+  return mat;
+}
+
+const AvatarGLBInner = ({ animation = "Standing", skin }: Props) => {
   const group = useRef<THREE.Group>(null);
   const { scene } = useGLTF("/models/Avatar.glb");
 
+  const globalSkin = useSyncExternalStore(subscribeAvatarSkin, getAvatarSkin, getAvatarSkin);
+  const activeSkin = skin ?? globalSkin;
+
   // Clone so this instance owns its own skeleton — required when the same
   // GLB is mounted in multiple Canvases simultaneously.
+  // IMPORTANT: the clone must stay stable across skin changes — replacing it
+  // would orphan the animation mixer's bone bindings and freeze the avatar.
   const clone = useMemo(() => SkeletonUtils.clone(scene), [scene]);
+
+  // Remember the model's original materials so "classic" can restore them.
+  const originalMaterials = useRef(new Map<THREE.Mesh, THREE.Material | THREE.Material[]>());
+
+  // Apply the skin by swapping materials only — never the skeleton.
+  useEffect(() => {
+    const tint = AVATAR_SKINS.find((s) => s.id === activeSkin)?.tint ?? null;
+    clone.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.material) return;
+
+      if (!originalMaterials.current.has(mesh)) {
+        originalMaterials.current.set(mesh, mesh.material);
+      }
+      const original = originalMaterials.current.get(mesh)!;
+
+      if (!tint) {
+        mesh.material = original;
+        return;
+      }
+      mesh.material = Array.isArray(original)
+        ? original.map((m) => tintMaterial(m, tint))
+        : tintMaterial(original, tint);
+    });
+  }, [clone, activeSkin]);
 
   const { animations: typingAnim }   = useFBX("/animations/Typing.fbx");
   const { animations: standingAnim } = useFBX("/animations/Standing Idle.fbx");

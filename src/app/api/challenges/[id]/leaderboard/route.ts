@@ -15,15 +15,14 @@ export async function GET(
         }
       },
       orderBy: { score: "desc" },
-      take: 10,
     });
 
-    const mappedEntries = entries.map((entry) => ({
+    const mappedEntries = entries.map((entry, i) => ({
       id: entry.id,
       challenge_id: entry.challengeId,
       guild_id: entry.guildId,
       current_progress: entry.score,
-      rank_position: entry.rank,
+      rank_position: entry.rank ?? i + 1,
       created_at: entry.createdAt.toISOString(),
       updated_at: entry.updatedAt.toISOString(),
       guilds: {

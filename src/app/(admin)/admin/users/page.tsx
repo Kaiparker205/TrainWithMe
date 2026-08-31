@@ -40,7 +40,11 @@ import {
   ShieldAlert,
   Crown,
   Search,
+  Ban,
+  UserCheck,
+  Filter,
 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { TablePagination } from "@/components/ui/table-pagination";
 
 const PAGE_SIZE = 10;
@@ -57,7 +61,12 @@ interface UserWithRoles {
   avatar_url: string | null;
   created_at: string;
   roles: { id: string; role: AppRole }[];
+  is_banned: boolean;
+  ban_reason: string | null;
 }
+
+type StatusFilter = "ALL" | "ACTIVE" | "BANNED";
+type RoleFilter = "ALL" | AppRole;
 
 interface RoleCode {
   id: number;
@@ -125,8 +134,12 @@ export default function UsersPage() {
   });
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("ALL");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<AppRole>("USER");
+  const [banTarget, setBanTarget] = useState<UserWithRoles | null>(null);
+  const [banReason, setBanReason] = useState("");
   const [page, setPage] = useState(1);
 
   const assignRole = useMutation({
@@ -156,9 +169,32 @@ export default function UsersPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const filteredUsers = users?.filter((u) =>
-    u.full_name?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const banUser = useMutation({
+    mutationFn: ({ userId, banned, reason }: { userId: string; banned: boolean; reason?: string }) =>
+      apiFetch(`/api/admin/users/${userId}/ban`, {
+        method: "PATCH",
+        body: JSON.stringify({ banned, reason }),
+      }),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      toast.success(variables.banned ? t("admin.userBanned") : t("admin.userUnbanned"));
+      setBanTarget(null);
+      setBanReason("");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const filteredUsers = users?.filter((u) => {
+    const matchesSearch =
+      !searchQuery ||
+      u.full_name?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesRole =
+      roleFilter === "ALL" || u.roles.some((r) => r.role === roleFilter);
+    const matchesStatus =
+      statusFilter === "ALL" ||
+      (statusFilter === "BANNED" ? u.is_banned : !u.is_banned);
+    return matchesSearch && matchesRole && matchesStatus;
+  });
   const pagedUsers = filteredUsers?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
@@ -169,14 +205,49 @@ export default function UsersPage() {
             <CardTitle>{t("admin.manageUsers")}</CardTitle>
             <CardDescription>{t("admin.manageUsersDesc")}</CardDescription>
           </div>
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder={t("admin.searchUsers")}
-              value={searchQuery}
-              onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-              className="pl-9 w-64"
-            />
+          <div className="flex items-center flex-wrap gap-2">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder={t("admin.searchUsers")}
+                value={searchQuery}
+                onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
+                className="pl-9 w-64"
+              />
+            </div>
+            <Select
+              value={roleFilter}
+              onValueChange={(v) => { setRoleFilter(v as RoleFilter); setPage(1); }}
+            >
+              <SelectTrigger className="w-44">
+                <Filter className="w-4 h-4 mr-1 text-muted-foreground" />
+                <SelectValue placeholder={t("admin.filterByRole")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">{t("admin.allRoles")}</SelectItem>
+                {(Object.keys(roleColors) as AppRole[]).map((role) => (
+                  <SelectItem key={role} value={role}>
+                    <span className="flex items-center gap-2">
+                      {roleIcons[role]}
+                      {role}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={statusFilter}
+              onValueChange={(v) => { setStatusFilter(v as StatusFilter); setPage(1); }}
+            >
+              <SelectTrigger className="w-36">
+                <SelectValue placeholder={t("admin.filterByStatus")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">{t("admin.allStatuses")}</SelectItem>
+                <SelectItem value="ACTIVE">{t("admin.active")}</SelectItem>
+                <SelectItem value="BANNED">{t("admin.banned")}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </CardHeader>
@@ -190,6 +261,7 @@ export default function UsersPage() {
                 <TableRow>
                   <TableHead>{t("admin.user")}</TableHead>
                   <TableHead>{t("admin.roles")}</TableHead>
+                  <TableHead>{t("admin.status")}</TableHead>
                   <TableHead>{t("admin.joined")}</TableHead>
                   <TableHead>{t("admin.actions")}</TableHead>
                 </TableRow>
@@ -240,9 +312,30 @@ export default function UsersPage() {
                       </div>
                     </TableCell>
                     <TableCell>
+                      {user.is_banned ? (
+                        <Badge
+                          variant="outline"
+                          className="bg-red-500/20 text-red-400 border-red-500/50 flex items-center gap-1 w-fit"
+                          title={user.ban_reason ?? undefined}
+                        >
+                          <Ban className="w-3 h-3" />
+                          {t("admin.banned")}
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="bg-green-500/20 text-green-400 border-green-500/50 flex items-center gap-1 w-fit"
+                        >
+                          <UserCheck className="w-3 h-3" />
+                          {t("admin.active")}
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
                       {new Date(user.created_at).toLocaleDateString()}
                     </TableCell>
                     <TableCell>
+                      <div className="flex items-center gap-2">
                       <Dialog>
                         <DialogTrigger asChild>
                           <Button
@@ -298,6 +391,34 @@ export default function UsersPage() {
                           </div>
                         </DialogContent>
                       </Dialog>
+                      {user.is_banned ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-green-500 hover:text-green-600"
+                          disabled={banUser.isPending}
+                          onClick={() =>
+                            banUser.mutate({ userId: user.user_id, banned: false })
+                          }
+                        >
+                          <UserCheck className="w-4 h-4 mr-1" />
+                          {t("admin.unban")}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-red-500 hover:text-red-600"
+                          onClick={() => {
+                            setBanTarget(user);
+                            setBanReason("");
+                          }}
+                        >
+                          <Ban className="w-4 h-4 mr-1" />
+                          {t("admin.ban")}
+                        </Button>
+                      )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -312,6 +433,45 @@ export default function UsersPage() {
           </div>
         )}
       </CardContent>
+      <Dialog
+        open={!!banTarget}
+        onOpenChange={(open) => {
+          if (!open) setBanTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("admin.banUser")} — {banTarget?.full_name ?? "Unknown"}
+            </DialogTitle>
+            <DialogDescription>{t("admin.banUserDesc")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <Textarea
+              placeholder={t("admin.banReasonPlaceholder")}
+              value={banReason}
+              onChange={(e) => setBanReason(e.target.value)}
+            />
+            <Button
+              variant="destructive"
+              className="w-full"
+              disabled={banUser.isPending}
+              onClick={() => {
+                if (banTarget) {
+                  banUser.mutate({
+                    userId: banTarget.user_id,
+                    banned: true,
+                    reason: banReason.trim() || undefined,
+                  });
+                }
+              }}
+            >
+              <Ban className="w-4 h-4 mr-1" />
+              {banUser.isPending ? t("admin.banning") : t("admin.confirmBan")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

@@ -12,6 +12,18 @@ export default {
     }),
   ],
   callbacks: {
+    // Maps JWT claims into the session for the proxy's DB-free NextAuth
+    // instance. The main instance in auth.ts overrides this with a fuller one.
+    session({ session, token }) {
+      if (token.sub && session.user) {
+        session.user.id = token.sub;
+        session.user.role = (token.role as string | undefined) ?? "USER";
+        session.user.roles =
+          (token.roles as string[] | undefined) ??
+          (token.role ? [token.role as string] : []);
+      }
+      return session;
+    },
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;
 

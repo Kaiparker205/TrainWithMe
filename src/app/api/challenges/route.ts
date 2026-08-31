@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { settleEndedChallenges } from "@/lib/challenges";
 
 const mapChallengeToFrontend = (challenge: any) => ({
   id: challenge.id,
@@ -17,6 +18,9 @@ const mapChallengeToFrontend = (challenge: any) => ({
 
 export async function GET() {
   try {
+    // Pay out any challenge that has ended since the last visit
+    await settleEndedChallenges();
+
     const challenges = await prisma.weeklyChallenge.findMany({
       orderBy: { startDate: "asc" },
     });

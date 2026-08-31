@@ -1,15 +1,22 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect, Suspense } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls, Environment, useKeyboardControls, KeyboardControls, Sky, Float } from "@react-three/drei";
+import { OrbitControls, useKeyboardControls, KeyboardControls, Sky, useGLTF, Text, Billboard } from "@react-three/drei";
 import * as THREE from "three";
+import AvatarGLBInner from "@/components/avatar/AvatarGLBInner";
+import type { AvatarAnimation } from "@/components/avatar/AvatarGLBInner";
+import OtherPlayers, { type OtherPlayer } from "@/components/zones/OtherPlayers";
+
+useGLTF.preload("/models/Avatar.glb");
 
 interface SwimmingPoolProps {
+  userName?: string;
   skinTone?: string;
   hairColor?: string;
   shirtColor?: string;
   pantsColor?: string;
   shoesColor?: string;
   bodyType?: string;
+  otherPlayers?: OtherPlayer[];
 }
 
 enum Controls {
@@ -137,146 +144,118 @@ const StartingBlock = ({ position, laneNumber }: { position: [number, number, nu
   );
 };
 
-// Swimmer avatar
-const SwimmerAvatar = ({
-  skinTone = "#E0AC69",
-  hairColor = "#2C1810",
-  shirtColor = "#0EA5E9",
-  bodyType = "athletic",
-}: {
-  skinTone?: string;
-  hairColor?: string;
-  shirtColor?: string;
-  bodyType?: string;
-}) => {
+// Water area bounds — inside these the avatar swims, outside it walks on the deck
+const POOL_X = 12.4;
+const POOL_Z = 24.8;
+const isOverWater = (x: number, z: number) => Math.abs(x) < POOL_X && Math.abs(z) < POOL_Z;
+
+// Real GLB avatar that walks on the deck and swims in the pool
+const MovableSwimmer = ({ userName = "Athlete" }: { userName?: string }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const [position, setPosition] = useState<[number, number, number]>([0, -0.3, 20]);
+  const bodyRef = useRef<THREE.Group>(null);
+  const [pos, setPos] = useState<[number, number, number]>([16, 0, 20]);
   const [rotation, setRotation] = useState(0);
-  const [isSwimming, setIsSwimming] = useState(false);
-  const [isDiving, setIsDiving] = useState(false);
+  const [swimming, setSwimming] = useState(false);
+  const [isJumping, setIsJumping] = useState(false);
+  const [animation, setAnimation] = useState<AvatarAnimation>("Standing");
 
-  const forward = useKeyboardControls<Controls>((state) => state.forward);
-  const backward = useKeyboardControls<Controls>((state) => state.backward);
-  const left = useKeyboardControls<Controls>((state) => state.left);
-  const right = useKeyboardControls<Controls>((state) => state.right);
-  const dive = useKeyboardControls<Controls>((state) => state.dive);
-  const sprint = useKeyboardControls<Controls>((state) => state.sprint);
+  const currentY = useRef(0);
+  const velocityY = useRef(0);
+  const jumpPressed = useRef(false);
 
-  const baseSpeed = 0.06;
-  const sprintMultiplier = 1.8;
+  const forward = useKeyboardControls<Controls>(s => s.forward);
+  const backward = useKeyboardControls<Controls>(s => s.backward);
+  const left = useKeyboardControls<Controls>(s => s.left);
+  const right = useKeyboardControls<Controls>(s => s.right);
+  const dive = useKeyboardControls<Controls>(s => s.dive);
+  const sprint = useKeyboardControls<Controls>(s => s.sprint);
+
+  const baseSpeed = 0.08;
+  const gravity = 0.006;
+  const jumpForce = 0.15;
+
+  useEffect(() => {
+    if (isJumping && !swimming) setAnimation("Jump Push Up");
+    else if (forward || backward || left || right) setAnimation("Standard Walk");
+    else setAnimation("Standing");
+  }, [isJumping, swimming, forward, backward, left, right]);
 
   useFrame((state) => {
     if (!groupRef.current) return;
 
-    const currentSpeed = sprint ? baseSpeed * sprintMultiplier : baseSpeed;
-    let dx = 0;
-    let dz = 0;
+    const speed = sprint ? baseSpeed * 2 : baseSpeed;
+    let dx = 0, dz = 0;
+    if (forward) dz -= speed;
+    if (backward) dz += speed;
+    if (left) dx -= speed;
+    if (right) dx += speed;
 
-    if (forward) dz -= currentSpeed;
-    if (backward) dz += currentSpeed;
-    if (left) dx -= currentSpeed;
-    if (right) dx += currentSpeed;
+    if (dx !== 0 || dz !== 0) setRotation(Math.atan2(dx, dz));
 
-    const moving = dx !== 0 || dz !== 0;
-    setIsSwimming(moving);
+    const newX = Math.max(-18, Math.min(18, pos[0] + dx));
+    const newZ = Math.max(-26, Math.min(26, pos[2] + dz));
+    const overWater = isOverWater(newX, newZ);
+    setSwimming(overWater);
+    setPos([newX, 0, newZ]);
 
-    if (moving) {
-      const angle = Math.atan2(dx, dz);
-      setRotation(angle);
+    const time = state.clock.getElapsedTime();
+
+    if (overWater) {
+      // Float at the surface, bobbing gently; hold Space to dive under
+      velocityY.current = 0;
+      if (isJumping) setIsJumping(false);
+      const floatY = dive ? -1.4 : -0.55 + Math.sin(time * 1.5) * 0.05;
+      currentY.current = THREE.MathUtils.lerp(currentY.current, floatY, 0.08);
+    } else {
+      // Deck: normal walking with Space to jump
+      if (dive && !jumpPressed.current && !isJumping && currentY.current <= 0.01) {
+        velocityY.current = jumpForce;
+        setIsJumping(true);
+        jumpPressed.current = true;
+      }
+      if (!dive) jumpPressed.current = false;
+
+      velocityY.current -= gravity;
+      let y = Math.max(currentY.current, 0) + velocityY.current;
+      if (y <= 0) {
+        y = 0;
+        velocityY.current = 0;
+        if (isJumping) setIsJumping(false);
+      }
+      currentY.current = currentY.current < 0 ? THREE.MathUtils.lerp(currentY.current, 0, 0.15) : y;
     }
 
-    // Pool boundaries
-    const newX = Math.max(-11, Math.min(11, position[0] + dx));
-    const newZ = Math.max(-24, Math.min(24, position[2] + dz));
-    const newY = -0.3; // Keep at water level
-
-    setPosition([newX, newY, newZ]);
-    groupRef.current.position.set(newX, newY, newZ);
+    groupRef.current.position.set(newX, currentY.current, newZ);
     groupRef.current.rotation.y = rotation;
 
-    // Swimming animation
-    const time = state.clock.getElapsedTime();
-    
-    if (isSwimming) {
-      // Horizontal swimming position
-      groupRef.current.rotation.x = -Math.PI / 6;
-      
-      // Arm stroke animation
-      const armSpeed = sprint ? 12 : 8;
-      groupRef.current.children.forEach((child) => {
-        if (child.name === "leftArm") {
-          child.rotation.x = Math.sin(time * armSpeed) * 1.2;
-          child.rotation.z = -0.3 + Math.sin(time * armSpeed) * 0.3;
-        }
-        if (child.name === "rightArm") {
-          child.rotation.x = Math.sin(time * armSpeed + Math.PI) * 1.2;
-          child.rotation.z = 0.3 - Math.sin(time * armSpeed + Math.PI) * 0.3;
-        }
-        if (child.name === "leftLeg") {
-          child.rotation.x = Math.sin(time * armSpeed * 2) * 0.4;
-        }
-        if (child.name === "rightLeg") {
-          child.rotation.x = Math.sin(time * armSpeed * 2 + Math.PI) * 0.4;
-        }
-      });
-    } else {
-      // Treading water animation
-      groupRef.current.rotation.x = 0;
-      groupRef.current.position.y = -0.3 + Math.sin(time * 2) * 0.05;
-      
-      groupRef.current.children.forEach((child) => {
-        if (child.name === "leftArm" || child.name === "rightArm") {
-          child.rotation.x = Math.sin(time * 3) * 0.2;
-        }
-      });
+    // Pitch the body horizontal (face down, head forward) while swimming
+    if (bodyRef.current) {
+      const targetPitch = overWater ? Math.PI / 2.4 : 0;
+      const targetZOffset = overWater ? -0.9 : 0;
+      bodyRef.current.rotation.x = THREE.MathUtils.lerp(bodyRef.current.rotation.x, targetPitch, 0.1);
+      bodyRef.current.position.z = THREE.MathUtils.lerp(bodyRef.current.position.z, targetZOffset, 0.1);
     }
   });
 
-  const scale = bodyType === "muscular" ? 1.1 : bodyType === "slim" ? 0.9 : 1;
-
   return (
-    <group ref={groupRef} scale={scale}>
-      {/* Head with swim cap */}
-      <mesh position={[0, 1.6, 0]} castShadow>
-        <sphereGeometry args={[0.2, 32, 32]} />
-        <meshStandardMaterial color={skinTone} />
-      </mesh>
-      {/* Swim cap */}
-      <mesh position={[0, 1.7, 0]}>
-        <sphereGeometry args={[0.21, 32, 32, 0, Math.PI * 2, 0, Math.PI * 0.6]} />
-        <meshStandardMaterial color="#0EA5E9" />
-      </mesh>
-      {/* Goggles */}
-      <mesh position={[0, 1.6, 0.18]} rotation={[0, 0, 0]}>
-        <boxGeometry args={[0.25, 0.06, 0.05]} />
-        <meshStandardMaterial color="#1E293B" transparent opacity={0.8} />
-      </mesh>
-      
-      {/* Body - swimsuit */}
-      <mesh position={[0, 1.1, 0]} castShadow>
-        <capsuleGeometry args={[0.2, 0.5, 8, 16]} />
-        <meshStandardMaterial color={shirtColor} />
-      </mesh>
-      
-      {/* Arms */}
-      <mesh name="leftArm" position={[-0.32, 1.15, 0]} castShadow>
-        <capsuleGeometry args={[0.06, 0.4, 8, 16]} />
-        <meshStandardMaterial color={skinTone} />
-      </mesh>
-      <mesh name="rightArm" position={[0.32, 1.15, 0]} castShadow>
-        <capsuleGeometry args={[0.06, 0.4, 8, 16]} />
-        <meshStandardMaterial color={skinTone} />
-      </mesh>
-      
-      {/* Legs */}
-      <mesh name="leftLeg" position={[-0.1, 0.45, 0]} castShadow>
-        <capsuleGeometry args={[0.07, 0.45, 8, 16]} />
-        <meshStandardMaterial color={skinTone} />
-      </mesh>
-      <mesh name="rightLeg" position={[0.1, 0.45, 0]} castShadow>
-        <capsuleGeometry args={[0.07, 0.45, 8, 16]} />
-        <meshStandardMaterial color={skinTone} />
-      </mesh>
+    <group ref={groupRef} position={[pos[0], 0, pos[2]]}>
+      <Billboard position={[0, swimming ? 1.1 : 1.85, 0]}>
+        <Text
+          fontSize={0.2}
+          color="white"
+          anchorX="center"
+          anchorY="middle"
+          outlineWidth={0.02}
+          outlineColor="#000000"
+        >
+          {userName}
+        </Text>
+      </Billboard>
+      <group ref={bodyRef}>
+        <Suspense fallback={null}>
+          <AvatarGLBInner animation={animation} />
+        </Suspense>
+      </group>
     </group>
   );
 };
@@ -334,8 +313,9 @@ const SwimmingPoolScene = (props: SwimmingPoolProps) => {
       <DivingBoard position={[-15, 0, -20]} />
       <DivingBoard position={[-15, 0, 0]} />
       
-      <SwimmerAvatar {...props} />
-      
+      <MovableSwimmer userName={props.userName} />
+      <OtherPlayers players={props.otherPlayers} />
+
       <OrbitControls
         enableZoom={true}
         maxPolarAngle={Math.PI / 2.2}
@@ -368,9 +348,9 @@ const SwimmingPool3D = (props: SwimmingPoolProps) => {
       {/* Controls overlay */}
       <div className="absolute bottom-4 left-4 bg-black/70 text-white text-xs p-3 rounded-lg">
         <p className="font-bold mb-1">Controls:</p>
-        <p>WASD / Arrows - Swim</p>
+        <p>WASD / Arrows - Move / Swim</p>
         <p>Shift - Sprint</p>
-        <p>Space - Dive</p>
+        <p>Space - Jump / Dive underwater</p>
       </div>
     </div>
   );

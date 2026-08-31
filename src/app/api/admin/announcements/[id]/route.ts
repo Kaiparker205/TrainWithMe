@@ -1,23 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-
-async function isAdmin(userId: string): Promise<boolean> {
-  const userRole = await prisma.userRole.findFirst({
-    where: { userId, role: "SUPER_ADMIN" },
-  });
-  return !!userRole;
-}
+import { requirePageRole } from "@/lib/requirePageRole";
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id || !(await isAdmin(session.user.id))) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const guard = await requirePageRole("/admin/announcements");
+    if (guard.error) return guard.error;
 
     const body = await req.json();
     const { is_active, start_time, end_time } = body;
@@ -43,10 +34,8 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id || !(await isAdmin(session.user.id))) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const guard = await requirePageRole("/admin/announcements");
+    if (guard.error) return guard.error;
 
     await prisma.systemAnnouncement.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });

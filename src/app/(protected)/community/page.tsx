@@ -17,6 +17,8 @@ import { CreatePostForm } from "@/components/posts/CreatePostForm";
 import { Post } from "@/hooks/usePosts";
 import { useTranslation } from "react-i18next";
 import { AICommunityDigest } from "@/components/community/AICommunityDigest";
+import { AIFollowSuggestions } from "@/components/community/AIFollowSuggestions";
+import { AIZoneSuggestions } from "@/components/community/AIZoneSuggestions";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -97,13 +99,19 @@ const Community = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
-        <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-          <MessageSquare className="w-7 h-7 text-white" />
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-4">
+          <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+            <MessageSquare className="w-7 h-7 text-white" />
+          </div>
+          <div>
+            <h1 className="text-3xl font-heading font-bold">{t("community.title")}</h1>
+            <p className="text-muted-foreground">{t("community.subtitle")}</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-3xl font-heading font-bold">{t("community.title")}</h1>
-          <p className="text-muted-foreground">{t("community.subtitle")}</p>
+        <div className="flex items-center gap-2">
+          <AIZoneSuggestions />
+          <AIFollowSuggestions />
         </div>
       </div>
 
@@ -172,9 +180,10 @@ const Community = () => {
             <div className="flex justify-center py-8"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
           ) : followingPosts?.length === 0 ? (
             <Card className="bg-card border-border">
-              <CardContent className="py-8 text-center text-muted-foreground">
-                <UserCheck className="w-12 h-12 mx-auto mb-4 opacity-50" />
+              <CardContent className="py-8 text-center text-muted-foreground space-y-3">
+                <UserCheck className="w-12 h-12 mx-auto mb-1 opacity-50" />
                 <p>{t("community.notFollowingAnyone", "Follow people to see their posts here.")}</p>
+                <div className="flex justify-center"><AIFollowSuggestions /></div>
               </CardContent>
             </Card>
           ) : (
@@ -188,9 +197,10 @@ const Community = () => {
         <TabsContent value="zone" className="space-y-4">
           {noZones ? (
             <Card className="bg-card border-border">
-              <CardContent className="py-8 text-center text-muted-foreground">
-                <MapPin className="w-12 h-12 mx-auto mb-4 opacity-50" />
+              <CardContent className="py-8 text-center text-muted-foreground space-y-3">
+                <MapPin className="w-12 h-12 mx-auto mb-1 opacity-50" />
                 <p>{t("community.notInAnyZone", "You have not joined any sport zone yet.")}</p>
+                <div className="flex justify-center"><AIZoneSuggestions /></div>
               </CardContent>
             </Card>
           ) : (

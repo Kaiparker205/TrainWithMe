@@ -39,7 +39,7 @@ interface CoachData {
   certifications: string[] | null;
 }
 interface Portfolio { id: string; title: string; description: string | null; imageUrl: string | null; category: string | null }
-interface Review    { id: string; rating: number; comment: string | null; created_at: string }
+interface Review    { id: string; rating: number; comment: string | null; createdAt: string }
 interface Booking   { id: string; scheduledAt: string; status: string; duration: number; notes: string | null; user?: { id: string; name: string | null; email: string | null; image: string | null } }
 interface CoachClientData { id: string; coachClientId: string; name: string; email: string; avatarUrl: string | null; fitnessLevel: string | null; status: string; joinedAt: string; planTitle: string | null; nutritionPlanTitle: string | null; }
 interface UserSearchResult { id: string; name: string | null; email: string | null; image: string | null; }
@@ -676,7 +676,7 @@ const CoachDashboard = () => {
                   </div>
                   <p className="text-md italic text-foreground/90">&ldquo;{r.comment}&rdquo;</p>
                   <div className="flex justify-between items-center pt-2">
-                    <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{new Date(r.created_at).toLocaleDateString()}</span>
+                    <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{r.createdAt ? new Date(r.createdAt).toLocaleDateString() : ""}</span>
                     <Badge variant="secondary" className="text-[10px]">{t("coachDash.athlete")}</Badge>
                   </div>
                 </CardContent>
